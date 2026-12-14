@@ -150,3 +150,19 @@ html { scroll-behavior: smooth; scroll-padding-top: 16px; }
 .jr-overlay { position: fixed; inset: 0; background: rgba(15, 25, 35, .55); display: grid; place-items: center; padding: 16px; z-index: 100; }
 
 .jr-footer { text-align: center; color: var(--jr-muted); font-size: 13px; padding: 0 24px 32px; }
+
+/* Co-authors */
+.jr-coauthors { margin-top: 14px; display: flex; flex-direction: column; gap: 14px; }
+.jr-coauthor-card { border-left-color: #8a99a8; animation: jr-open .25s ease-out; scroll-margin-top: 16px; }
+.jr-author-head { align-items: center; }
+.jr-coauthor-name { font-weight: 600; }
+.jr-coauthor-tools { margin-left: auto; display: flex; gap: 6px; }
+.jr-icon-btn { font: inherit; font-size: 13px; min-width: 30px; padding: 4px 8px; border: 1px solid var(--jr-line); border-radius: 4px; background: #fff; color: var(--jr-ink); cursor: pointer; }
+.jr-icon-btn:hover:not(:disabled) { background: var(--jr-bg); }
+.jr-icon-btn:disabled { opacity: .35; cursor: default; }
+.jr-remove { color: var(--jr-error); }
+.jr-remove:hover { border-color: var(--jr-error); }
+.jr-add-author { align-self: flex-start; font: inherit; font-size: 15px; font-weight: 600; color: var(--jr-accent); background: #fff; border: 2px dashed #b9c1ca; border-radius: 4px; padding: 10px 16px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.jr-add-author:hover { border-color: var(--jr-accent); background: #f1f7fc; }
+.jr-add-author span { font-size: 18px; line-height: 1; }
+.jr-mono-input { font-family: ui-monospace, Menlo, monospace !important; letter-spacing: .03em; }

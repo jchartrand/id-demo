@@ -60,6 +60,23 @@ const EMPTY = {
   agreeEthics: false,
 }
 
+const ORCID_RE = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/
+const EMAIL_RE = /\S+@\S+\.\S+/
+
+let nextCoAuthorId = 1
+function newCoAuthor() {
+  return { id: nextCoAuthorId++, givenName: '', familyName: '', email: '', affiliation: '', orcid: '' }
+}
+
+function coAuthorErrors(a) {
+  return {
+    givenName: !a.givenName.trim(),
+    familyName: !a.familyName.trim(),
+    email: !EMAIL_RE.test(a.email),
+    orcid: a.orcid.trim() !== '' && !ORCID_RE.test(a.orcid.trim()),
+  }
+}
+
 function wordCount(s) {
   return s.trim() ? s.trim().split(/\s+/).length : 0
 }
@@ -74,6 +91,7 @@ export default function SubmissionForm() {
   const [identityFlash, setIdentityFlash] = useState(false)
   const [openSections, setOpenSections] = useState(() => new Set(['authors']))
   const [scrollTarget, setScrollTarget] = useState(null)
+  const [coAuthors, setCoAuthors] = useState([])
   const popupRef = useRef(null)
 
   const identified = verifiedBy !== null
@@ -85,6 +103,26 @@ export default function SubmissionForm() {
   const setTypeField = (key) => (e) => {
     const value = e.target.value
     setForm((f) => ({ ...f, typeFields: { ...f.typeFields, [key]: value } }))
+  }
+
+  function addCoAuthor() {
+    const a = newCoAuthor()
+    setCoAuthors((list) => [...list, a])
+    setScrollTarget(`coauthor-${a.id}`)
+  }
+  function updateCoAuthor(id, key, value) {
+    setCoAuthors((list) => list.map((a) => (a.id === id ? { ...a, [key]: value } : a)))
+  }
+  function removeCoAuthor(id) {
+    setCoAuthors((list) => list.filter((a) => a.id !== id))
+  }
+  function moveCoAuthor(index, delta) {
+    setCoAuthors((list) => {
+      const next = [...list]
+      const [a] = next.splice(index, 1)
+      next.splice(index + delta, 0, a)
+      return next
+    })
   }
 
   // Scroll a section into view after it has been opened and rendered.
@@ -181,7 +219,8 @@ export default function SubmissionForm() {
 
   const typeFields = TYPE_FIELDS[form.articleType] ?? []
   const complete = {
-    authors: identified,
+    authors:
+      identified && coAuthors.every((a) => !Object.values(coAuthorErrors(a)).some(Boolean)),
     type:
       form.articleType !== '' &&
       typeFields.every((f) => !f.required || String(form.typeFields[f.key] ?? '').trim() !== ''),
@@ -192,7 +231,10 @@ export default function SubmissionForm() {
   const allComplete = Object.values(complete).every(Boolean)
 
   const summaries = {
-    authors: identified && `${form.givenName} ${form.familyName} · ORCID ${form.orcid}`,
+    authors:
+      identified &&
+      `${form.givenName} ${form.familyName}` +
+        (coAuthors.length ? ` + ${coAuthors.length} co-author${coAuthors.length > 1 ? 's' : ''}` : ` · ORCID ${form.orcid}`),
     type: form.articleType,
     title: form.title,
     files: form.files.length > 0 && `${form.files.length} file${form.files.length > 1 ? 's' : ''}`,
@@ -227,10 +269,14 @@ export default function SubmissionForm() {
           <dl className="jr-summary">
             <dt>Manuscript ID</dt><dd>JCPE-2026-{String(Math.floor(1000 + Math.random() * 9000))}</dd>
             <dt>Article type</dt><dd>{form.articleType}</dd>
+            <dt>Authors</dt>
+            <dd>
+              {[`${form.givenName} ${form.familyName}`, ...coAuthors.map((a) => `${a.givenName} ${a.familyName}`)].join(', ')}
+            </dd>
             <dt>ORCID iD</dt><dd>{form.orcid} <span className="jr-badge">Verified by {verifiedBy}</span></dd>
           </dl>
           <button className="jr-btn jr-btn-secondary" onClick={() => {
-            setForm(EMPTY); setVerifiedBy(null); setSubmitted(false); setShowErrors(false)
+            setForm(EMPTY); setVerifiedBy(null); setSubmitted(false); setShowErrors(false); setCoAuthors([])
             setOpenSections(new Set(['authors']))
           }}>
             Start a new submission
@@ -301,7 +347,7 @@ export default function SubmissionForm() {
           <Section {...sectionProps('authors')} nextDisabled={!identified}>
             <p className="jr-hint">
               The submitting (corresponding) author's details are provided by Evidentiary and can't be
-              edited here. Co-authors can be added after the submitting author has been identified.
+              edited here. Once you've been identified you can add co-authors below.
             </p>
             <div className="jr-author-card">
               <div className="jr-author-head">
@@ -340,6 +386,26 @@ export default function SubmissionForm() {
               </div>
               <ReadOnlyField label={<><OrcidIcon /> ORCID iD</>} required value={form.orcid} mono flash={identityFlash} />
             </div>
+
+            {identified && (
+              <div className="jr-coauthors">
+                {coAuthors.map((a, i) => (
+                  <CoAuthorCard
+                    key={a.id}
+                    author={a}
+                    position={i + 2}
+                    errors={showErrors ? coAuthorErrors(a) : {}}
+                    onChange={(key, value) => updateCoAuthor(a.id, key, value)}
+                    onRemove={() => removeCoAuthor(a.id)}
+                    onMoveUp={i > 0 ? () => moveCoAuthor(i, -1) : null}
+                    onMoveDown={i < coAuthors.length - 1 ? () => moveCoAuthor(i, 1) : null}
+                  />
+                ))}
+                <button type="button" className="jr-add-author" onClick={addCoAuthor}>
+                  <span aria-hidden="true">+</span> Add co-author
+                </button>
+              </div>
+            )}
           </Section>
 
           {identified && (
@@ -508,6 +574,48 @@ function Section({ id, num, title, done, summary, open, onToggle, onNext, nextDi
         </div>
       )}
     </section>
+  )
+}
+
+function CoAuthorCard({ author, position, errors, onChange, onRemove, onMoveUp, onMoveDown }) {
+  const bind = (key) => ({ value: author[key], onChange: (e) => onChange(key, e.target.value) })
+  const name = `${author.givenName} ${author.familyName}`.trim()
+  return (
+    <div className="jr-author-card jr-coauthor-card" id={`coauthor-${author.id}`}>
+      <div className="jr-author-head">
+        <span className="jr-tag jr-tag-muted">Author {position}</span>
+        <span className="jr-coauthor-name">{name || 'New co-author'}</span>
+        <div className="jr-coauthor-tools">
+          <button type="button" className="jr-icon-btn" onClick={onMoveUp} disabled={!onMoveUp}
+            aria-label={`Move ${name || 'co-author'} up`} title="Move up">↑</button>
+          <button type="button" className="jr-icon-btn" onClick={onMoveDown} disabled={!onMoveDown}
+            aria-label={`Move ${name || 'co-author'} down`} title="Move down">↓</button>
+          <button type="button" className="jr-icon-btn jr-remove" onClick={onRemove}
+            aria-label={`Remove ${name || 'co-author'}`} title="Remove">Remove</button>
+        </div>
+      </div>
+      <div className="jr-grid-2">
+        <Field label="Given name" required invalid={errors.givenName}>
+          <input type="text" {...bind('givenName')} autoFocus={!author.givenName} />
+        </Field>
+        <Field label="Family name" required invalid={errors.familyName}>
+          <input type="text" {...bind('familyName')} />
+        </Field>
+      </div>
+      <div className="jr-grid-2">
+        <Field label="Email" required invalid={errors.email}
+          hint={errors.email ? 'Enter a valid email address' : null}>
+          <input type="email" {...bind('email')} />
+        </Field>
+        <Field label="Institution / affiliation">
+          <input type="text" {...bind('affiliation')} />
+        </Field>
+      </div>
+      <Field label={<><OrcidIcon /> ORCID iD</>} invalid={errors.orcid}
+        hint={errors.orcid ? 'Use the format 0000-0000-0000-0000' : 'Optional'}>
+        <input type="text" className="jr-mono-input" placeholder="0000-0000-0000-0000" {...bind('orcid')} />
+      </Field>
+    </div>
   )
 }
 
