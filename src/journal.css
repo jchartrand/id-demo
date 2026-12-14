@@ -184,6 +184,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 16px; }
 .jr-invite-icon { width: 34px; height: 34px; flex: none; border-radius: 50%; background: #e3f0eb; color: #0f5c4c; display: grid; place-items: center; font-size: 16px; }
 .jr-or { color: var(--jr-muted); font-size: 14px; }
 .jr-manual-note { color: var(--jr-muted); font-size: 15px; }
+.jr-accelerate-note { flex-basis: 100%; font-size: 15px; font-weight: 600; color: #0f5c4c; }
 .jr-link-btn { font: inherit; font-size: 15px; font-weight: 600; color: #0f5c4c; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
 .jr-link-btn:disabled { opacity: .6; cursor: default; }
 .jr-badge-muted { background: #e6eaef; color: var(--jr-muted); }
