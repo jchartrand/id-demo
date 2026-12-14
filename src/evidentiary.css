@@ -28,3 +28,9 @@
 .cd-spinner { width: 44px; height: 44px; margin: 8px auto 0; border: 4px solid #dbe4e1; border-top-color: #0f5c4c; border-radius: 50%; animation: cd-spin .9s linear infinite; }
 @keyframes cd-pop { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes cd-spin { to { transform: rotate(360deg); } }
+
+.cd-explain { margin: 0 0 18px; font-size: 14px; line-height: 1.5; color: #3d544e; }
+.cd-signup { margin: 16px 0 0; text-align: center; font-size: 14px; color: #3d544e; }
+.cd-link { font: inherit; font-weight: 600; color: #0f5c4c; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+.cd-placeholder { margin: 14px 0 20px; padding: 28px 20px; border: 2px dashed #b8c7c2; border-radius: 10px; background: #f6faf8; color: #3d544e; text-align: center; font-size: 15px; line-height: 1.5; font-style: italic; }
+.cd-btn-block { width: 100%; }

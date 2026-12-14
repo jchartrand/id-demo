@@ -3,7 +3,9 @@
 A static React demo of a scholarly journal's manuscript submission form (the fictional
 *Journal of Canadian Public Econometrics*). The submitting author clicks
 **Identify with Evidentiary**, signs in through an Evidentiary popup, and the read-only author fields (name, email,
-affiliation, ORCID iD) are filled in from their verified identity.
+affiliation, ORCID iD) are filled in from their verified identity. They can instead add their
+details manually. Co-authors can be invited by email to confirm with Evidentiary, or added
+manually. The Evidentiary popup also has a placeholder "Create an account" flow.
 
 Live: https://jchartrand.github.io/id-demo/
 

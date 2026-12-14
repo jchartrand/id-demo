@@ -166,3 +166,24 @@ html { scroll-behavior: smooth; scroll-padding-top: 16px; }
 .jr-add-author:hover { border-color: var(--jr-accent); background: #f1f7fc; }
 .jr-add-author span { font-size: 18px; line-height: 1; }
 .jr-mono-input { font-family: ui-monospace, Menlo, monospace !important; letter-spacing: .03em; }
+
+/* Co-author intro, invite cards, manual entry */
+.jr-coauthors { margin-top: 22px; }
+.jr-coauthor-intro { scroll-margin-top: 16px; padding: 14px 16px; background: #f1f7fc; border: 1px solid #cfe0ee; border-radius: 4px; }
+.jr-coauthor-intro h3 { margin: 0 0 6px; font-size: 16px; }
+.jr-coauthor-intro p { margin: 0; font-size: 15px; line-height: 1.45; }
+.jr-add-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.jr-add-invite { color: #0f5c4c; }
+.jr-add-invite:hover { border-color: #0f5c4c !important; background: #f0f7f4 !important; }
+.jr-invite-card { border-left-color: #0f5c4c; }
+.jr-invite-form { display: flex; gap: 14px; align-items: flex-start; }
+.jr-invite-form .jr-field { flex: 1; }
+.jr-invite-form .jr-btn { margin-top: 25px; }
+@media (max-width: 640px) { .jr-invite-form { flex-direction: column; align-items: stretch; } .jr-invite-form .jr-btn { margin-top: 0; } }
+.jr-invite-status { display: flex; gap: 12px; align-items: flex-start; padding: 4px 0 16px; }
+.jr-invite-icon { width: 34px; height: 34px; flex: none; border-radius: 50%; background: #e3f0eb; color: #0f5c4c; display: grid; place-items: center; font-size: 16px; }
+.jr-or { color: var(--jr-muted); font-size: 14px; }
+.jr-manual-note { color: var(--jr-muted); font-size: 15px; }
+.jr-link-btn { font: inherit; font-size: 15px; font-weight: 600; color: #0f5c4c; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+.jr-link-btn:disabled { opacity: .6; cursor: default; }
+.jr-badge-muted { background: #e6eaef; color: var(--jr-muted); }

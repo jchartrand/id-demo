@@ -64,11 +64,14 @@ const ORCID_RE = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/
 const EMAIL_RE = /\S+@\S+\.\S+/
 
 let nextCoAuthorId = 1
-function newCoAuthor() {
-  return { id: nextCoAuthorId++, givenName: '', familyName: '', email: '', affiliation: '', orcid: '' }
+function newCoAuthor(mode) {
+  return { id: nextCoAuthorId++, mode, invited: false, givenName: '', familyName: '', email: '', affiliation: '', orcid: '' }
 }
 
 function coAuthorErrors(a) {
+  if (a.mode === 'invite') {
+    return { email: !EMAIL_RE.test(a.email), invite: !a.invited }
+  }
   return {
     givenName: !a.givenName.trim(),
     familyName: !a.familyName.trim(),
@@ -76,6 +79,18 @@ function coAuthorErrors(a) {
     orcid: a.orcid.trim() !== '' && !ORCID_RE.test(a.orcid.trim()),
   }
 }
+
+// The submitting author's own details, when entered manually instead of with Evidentiary.
+function submitterErrors(f) {
+  return {
+    givenName: !f.givenName.trim(),
+    familyName: !f.familyName.trim(),
+    email: !EMAIL_RE.test(f.email),
+    orcid: f.orcid.trim() !== '' && !ORCID_RE.test(f.orcid.trim()),
+  }
+}
+
+const hasErrors = (errs) => Object.values(errs).some(Boolean)
 
 function wordCount(s) {
   return s.trim() ? s.trim().split(/\s+/).length : 0
@@ -92,9 +107,13 @@ export default function SubmissionForm() {
   const [openSections, setOpenSections] = useState(() => new Set(['authors']))
   const [scrollTarget, setScrollTarget] = useState(null)
   const [coAuthors, setCoAuthors] = useState([])
+  const [manualEntry, setManualEntry] = useState(false)
+  // The other sections appear once the author leaves the Authors section.
+  const [unlocked, setUnlocked] = useState(false)
   const popupRef = useRef(null)
 
   const identified = verifiedBy !== null
+  const submitterReady = identified || (manualEntry && !hasErrors(submitterErrors(form)))
 
   const set = (key) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value
@@ -105,8 +124,8 @@ export default function SubmissionForm() {
     setForm((f) => ({ ...f, typeFields: { ...f.typeFields, [key]: value } }))
   }
 
-  function addCoAuthor() {
-    const a = newCoAuthor()
+  function addCoAuthor(mode) {
+    const a = newCoAuthor(mode)
     setCoAuthors((list) => [...list, a])
     setScrollTarget(`coauthor-${a.id}`)
   }
@@ -146,6 +165,7 @@ export default function SubmissionForm() {
   }
 
   function goNext(id) {
+    if (id === 'authors') setUnlocked(true)
     const i = SECTIONS.findIndex((s) => s.id === id)
     const next = SECTIONS[i + 1]
     setOpenSections((s) => {
@@ -167,14 +187,14 @@ export default function SubmissionForm() {
       orcid: identity.orcid,
     }))
     setVerifiedBy('Evidentiary')
+    setManualEntry(false)
     setPopupPending(false)
     setDialogOpen(false)
     setIdentityFlash(true)
-    // Let the author see their details arrive, then collapse Authors and move on.
+    // Let the author see their details arrive, then move on to the co-authors.
     setTimeout(() => {
       setIdentityFlash(false)
-      setOpenSections(new Set(['type']))
-      setScrollTarget('type')
+      setScrollTarget('coauthors')
     }, 1400)
   }, [])
 
@@ -199,7 +219,7 @@ export default function SubmissionForm() {
 
   function openEvidentiary() {
     const w = 460
-    const h = 660
+    const h = 720
     const left = window.screenX + (window.outerWidth - w) / 2
     const top = window.screenY + (window.outerHeight - h) / 2
     const popup = window.open(
@@ -219,8 +239,7 @@ export default function SubmissionForm() {
 
   const typeFields = TYPE_FIELDS[form.articleType] ?? []
   const complete = {
-    authors:
-      identified && coAuthors.every((a) => !Object.values(coAuthorErrors(a)).some(Boolean)),
+    authors: submitterReady && coAuthors.every((a) => !hasErrors(coAuthorErrors(a))),
     type:
       form.articleType !== '' &&
       typeFields.every((f) => !f.required || String(form.typeFields[f.key] ?? '').trim() !== ''),
@@ -232,9 +251,10 @@ export default function SubmissionForm() {
 
   const summaries = {
     authors:
-      identified &&
+      submitterReady &&
       `${form.givenName} ${form.familyName}` +
-        (coAuthors.length ? ` + ${coAuthors.length} co-author${coAuthors.length > 1 ? 's' : ''}` : ` · ORCID ${form.orcid}`),
+        (coAuthors.length ? ` + ${coAuthors.length} co-author${coAuthors.length > 1 ? 's' : ''}` : '') +
+        (coAuthors.some((a) => a.mode === 'invite') ? ` (${coAuthors.filter((a) => a.mode === 'invite').length} invited)` : ''),
     type: form.articleType,
     title: form.title,
     files: form.files.length > 0 && `${form.files.length} file${form.files.length > 1 ? 's' : ''}`,
@@ -271,13 +291,23 @@ export default function SubmissionForm() {
             <dt>Article type</dt><dd>{form.articleType}</dd>
             <dt>Authors</dt>
             <dd>
-              {[`${form.givenName} ${form.familyName}`, ...coAuthors.map((a) => `${a.givenName} ${a.familyName}`)].join(', ')}
+              {[
+                `${form.givenName} ${form.familyName}`,
+                ...coAuthors.map((a) =>
+                  a.mode === 'invite' ? `${a.email} (invited to confirm)` : `${a.givenName} ${a.familyName}`),
+              ].join(', ')}
             </dd>
-            <dt>ORCID iD</dt><dd>{form.orcid} <span className="jr-badge">Verified by {verifiedBy}</span></dd>
+            <dt>ORCID iD</dt>
+            <dd>
+              {form.orcid || 'Not provided'}{' '}
+              {verifiedBy
+                ? <span className="jr-badge">Verified by {verifiedBy}</span>
+                : <span className="jr-badge jr-badge-muted">Entered manually</span>}
+            </dd>
           </dl>
           <button className="jr-btn jr-btn-secondary" onClick={() => {
             setForm(EMPTY); setVerifiedBy(null); setSubmitted(false); setShowErrors(false); setCoAuthors([])
-            setOpenSections(new Set(['authors']))
+            setManualEntry(false); setUnlocked(false); setOpenSections(new Set(['authors']))
           }}>
             Start a new submission
           </button>
@@ -308,7 +338,7 @@ export default function SubmissionForm() {
           <ol>
             {SECTIONS.map((s, i) => {
               const done = complete[s.id]
-              const locked = !identified && s.id !== 'authors'
+              const locked = !unlocked && s.id !== 'authors'
               return (
                 <li key={s.id} className={`${done ? 'done' : ''} ${locked ? 'locked' : ''} ${openSections.has(s.id) ? 'current' : ''}`}>
                   <a
@@ -327,9 +357,9 @@ export default function SubmissionForm() {
             })}
           </ol>
           <p className="jr-steps-help">
-            {identified
+            {unlocked
               ? <>Need help? See the <a href="#guidelines">author guidelines</a>.</>
-              : 'Identify yourself as the submitting author to unlock the rest of the submission.'}
+              : 'Complete the Authors section to unlock the rest of the submission.'}
           </p>
         </aside>
 
@@ -337,17 +367,17 @@ export default function SubmissionForm() {
           <div className="jr-page-head">
             <h1>Submit your manuscript</h1>
             <p>
-              {identified
+              {unlocked
                 ? <>Complete each section below. Fields marked <span className="jr-req">*</span> are required.</>
                 : 'Start by identifying yourself as the submitting author.'}
             </p>
           </div>
 
           {/* Authors */}
-          <Section {...sectionProps('authors')} nextDisabled={!identified}>
+          <Section {...sectionProps('authors')} nextDisabled={!complete.authors}>
             <p className="jr-hint">
-              The submitting (corresponding) author's details are provided by Evidentiary and can't be
-              edited here. Once you've been identified you can add co-authors below.
+              Start with the submitting (corresponding) author. Identify with Evidentiary to fill in your
+              verified details, or enter them manually.
             </p>
             <div className="jr-author-card">
               <div className="jr-author-head">
@@ -360,55 +390,88 @@ export default function SubmissionForm() {
                   <span className="jr-verified">
                     <span aria-hidden="true">✓</span> Identified with {verifiedBy}
                   </span>
+                ) : manualEntry ? (
+                  <>
+                    <span className="jr-manual-note">
+                      You're entering your details manually, so they won't be verified.
+                    </span>
+                    <button type="button" className="jr-link-btn" onClick={openEvidentiary} disabled={popupPending}>
+                      {popupPending ? 'Waiting for Evidentiary…' : 'Identify with Evidentiary instead'}
+                    </button>
+                  </>
                 ) : (
                   <>
-                    <button type="button" className="jr-btn jr-btn-evidentiary" onClick={openEvidentiary}
-                      disabled={popupPending}>
-                      <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true">
-                        <circle cx="16" cy="16" r="15" fill="#fff" />
-                        <path d="M9 17.5l4.5 4.5L23 11" stroke="#0f5c4c" strokeWidth="3.5" fill="none"
-                          strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                      {popupPending ? 'Waiting for Evidentiary…' : 'Identify with Evidentiary'}
+                    <EvidentiaryButton onClick={openEvidentiary} pending={popupPending} />
+                    <span className="jr-or">or</span>
+                    <button type="button" className="jr-btn jr-btn-secondary" onClick={() => setManualEntry(true)}>
+                      Add manually
                     </button>
-                    <span className="jr-field-hint">The fields below are filled in once you've been identified.</span>
                   </>
                 )}
               </div>
 
-              <div className="jr-grid-2">
-                <ReadOnlyField label="Given name" required value={form.givenName} flash={identityFlash} />
-                <ReadOnlyField label="Family name" required value={form.familyName} flash={identityFlash} />
-              </div>
-              <div className="jr-grid-2">
-                <ReadOnlyField label="Email" required value={form.email} flash={identityFlash} />
-                <ReadOnlyField label="Institution / affiliation" value={form.affiliation} flash={identityFlash} />
-              </div>
-              <ReadOnlyField label={<><OrcidIcon /> ORCID iD</>} required value={form.orcid} mono flash={identityFlash} />
+              {manualEntry ? (
+                <PersonFields
+                  person={form}
+                  errors={showErrors ? submitterErrors(form) : {}}
+                  onChange={(key, value) => setForm((f) => ({ ...f, [key]: value }))}
+                  autoFocus
+                />
+              ) : (
+                <>
+                  <div className="jr-grid-2">
+                    <ReadOnlyField label="Given name" required value={form.givenName} flash={identityFlash} />
+                    <ReadOnlyField label="Family name" required value={form.familyName} flash={identityFlash} />
+                  </div>
+                  <div className="jr-grid-2">
+                    <ReadOnlyField label="Email" required value={form.email} flash={identityFlash} />
+                    <ReadOnlyField label="Institution / affiliation" value={form.affiliation} flash={identityFlash} />
+                  </div>
+                  <ReadOnlyField label={<><OrcidIcon /> ORCID iD</>} required value={form.orcid} mono flash={identityFlash} />
+                </>
+              )}
             </div>
 
-            {identified && (
+            {submitterReady && (
               <div className="jr-coauthors">
-                {coAuthors.map((a, i) => (
-                  <CoAuthorCard
-                    key={a.id}
-                    author={a}
-                    position={i + 2}
-                    errors={showErrors ? coAuthorErrors(a) : {}}
-                    onChange={(key, value) => updateCoAuthor(a.id, key, value)}
-                    onRemove={() => removeCoAuthor(a.id)}
-                    onMoveUp={i > 0 ? () => moveCoAuthor(i, -1) : null}
-                    onMoveDown={i < coAuthors.length - 1 ? () => moveCoAuthor(i, 1) : null}
-                  />
-                ))}
-                <button type="button" className="jr-add-author" onClick={addCoAuthor}>
-                  <span aria-hidden="true">+</span> Add co-author
-                </button>
+                <div id="coauthors" className="jr-coauthor-intro">
+                  <h3>Co-authors</h3>
+                  <p>
+                    Enter your co-authors. To speed submission, you can provide their email addresses
+                    and we'll email them directly to confirm their identities with Evidentiary.
+                  </p>
+                </div>
+                {coAuthors.map((a, i) => {
+                  const Card = a.mode === 'invite' ? InviteCard : CoAuthorCard
+                  return (
+                    <Card
+                      key={a.id}
+                      author={a}
+                      position={i + 2}
+                      errors={showErrors ? coAuthorErrors(a) : {}}
+                      onChange={(key, value) => updateCoAuthor(a.id, key, value)}
+                      onRemove={() => removeCoAuthor(a.id)}
+                      onMoveUp={i > 0 ? () => moveCoAuthor(i, -1) : null}
+                      onMoveDown={i < coAuthors.length - 1 ? () => moveCoAuthor(i, 1) : null}
+                    />
+                  )
+                })}
+                <div className="jr-add-row">
+                  <button type="button" className="jr-add-author jr-add-invite" onClick={() => addCoAuthor('invite')}>
+                    <span aria-hidden="true">✉</span> Invite with Evidentiary
+                  </button>
+                  <button type="button" className="jr-add-author" onClick={() => addCoAuthor('manual')}>
+                    <span aria-hidden="true">+</span> Add manually
+                  </button>
+                </div>
+                {coAuthors.length === 0 && (
+                  <p className="jr-field-hint">No co-authors? Continue to the next section.</p>
+                )}
               </div>
             )}
           </Section>
 
-          {identified && (
+          {unlocked && (
             <>
               {/* Article type */}
               <Section {...sectionProps('type')}>
@@ -577,26 +640,85 @@ function Section({ id, num, title, done, summary, open, onToggle, onNext, nextDi
   )
 }
 
-function CoAuthorCard({ author, position, errors, onChange, onRemove, onMoveUp, onMoveDown }) {
-  const bind = (key) => ({ value: author[key], onChange: (e) => onChange(key, e.target.value) })
+function CardHead({ position, name, onRemove, onMoveUp, onMoveDown }) {
+  const who = name || 'co-author'
+  return (
+    <div className="jr-author-head">
+      <span className="jr-tag jr-tag-muted">Author {position}</span>
+      <span className="jr-coauthor-name">{name || 'New co-author'}</span>
+      <div className="jr-coauthor-tools">
+        <button type="button" className="jr-icon-btn" onClick={onMoveUp} disabled={!onMoveUp}
+          aria-label={`Move ${who} up`} title="Move up">↑</button>
+        <button type="button" className="jr-icon-btn" onClick={onMoveDown} disabled={!onMoveDown}
+          aria-label={`Move ${who} down`} title="Move down">↓</button>
+        <button type="button" className="jr-icon-btn jr-remove" onClick={onRemove}
+          aria-label={`Remove ${who}`} title="Remove">Remove</button>
+      </div>
+    </div>
+  )
+}
+
+function CoAuthorCard({ author, position, errors, onChange, ...tools }) {
   const name = `${author.givenName} ${author.familyName}`.trim()
   return (
     <div className="jr-author-card jr-coauthor-card" id={`coauthor-${author.id}`}>
-      <div className="jr-author-head">
-        <span className="jr-tag jr-tag-muted">Author {position}</span>
-        <span className="jr-coauthor-name">{name || 'New co-author'}</span>
-        <div className="jr-coauthor-tools">
-          <button type="button" className="jr-icon-btn" onClick={onMoveUp} disabled={!onMoveUp}
-            aria-label={`Move ${name || 'co-author'} up`} title="Move up">↑</button>
-          <button type="button" className="jr-icon-btn" onClick={onMoveDown} disabled={!onMoveDown}
-            aria-label={`Move ${name || 'co-author'} down`} title="Move down">↓</button>
-          <button type="button" className="jr-icon-btn jr-remove" onClick={onRemove}
-            aria-label={`Remove ${name || 'co-author'}`} title="Remove">Remove</button>
+      <CardHead position={position} name={name} {...tools} />
+      <PersonFields person={author} errors={errors} onChange={onChange} autoFocus={!author.givenName} />
+    </div>
+  )
+}
+
+function InviteCard({ author, position, errors, onChange, ...tools }) {
+  const validEmail = EMAIL_RE.test(author.email)
+  return (
+    <div className="jr-author-card jr-coauthor-card jr-invite-card" id={`coauthor-${author.id}`}>
+      <CardHead position={position} name={author.invited ? author.email : ''} {...tools} />
+      {author.invited ? (
+        <div className="jr-invite-status">
+          <span className="jr-invite-icon" aria-hidden="true">✉</span>
+          <div>
+            <strong>Invitation sent to {author.email}</strong>
+            <div className="jr-field-hint">
+              Awaiting confirmation with Evidentiary. Their verified details will be added once they confirm.
+            </div>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="jr-invite-form">
+          <Field label="Co-author's email" required invalid={errors.email || errors.invite}
+            hint={errors.invite && validEmail
+              ? 'Send the invitation, or remove this co-author'
+              : "We'll email them a link to confirm their identity with Evidentiary."}>
+            <input
+              type="email"
+              value={author.email}
+              autoFocus
+              onChange={(e) => onChange('email', e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  if (validEmail) onChange('invited', true)
+                }
+              }}
+            />
+          </Field>
+          <button type="button" className="jr-btn jr-btn-evidentiary" disabled={!validEmail}
+            onClick={() => onChange('invited', true)}>
+            Send invitation
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PersonFields({ person, errors, onChange, autoFocus }) {
+  const bind = (key) => ({ value: person[key], onChange: (e) => onChange(key, e.target.value) })
+  return (
+    <>
       <div className="jr-grid-2">
         <Field label="Given name" required invalid={errors.givenName}>
-          <input type="text" {...bind('givenName')} autoFocus={!author.givenName} />
+          <input type="text" {...bind('givenName')} autoFocus={autoFocus} />
         </Field>
         <Field label="Family name" required invalid={errors.familyName}>
           <input type="text" {...bind('familyName')} />
@@ -615,7 +737,20 @@ function CoAuthorCard({ author, position, errors, onChange, onRemove, onMoveUp, 
         hint={errors.orcid ? 'Use the format 0000-0000-0000-0000' : 'Optional'}>
         <input type="text" className="jr-mono-input" placeholder="0000-0000-0000-0000" {...bind('orcid')} />
       </Field>
-    </div>
+    </>
+  )
+}
+
+function EvidentiaryButton({ onClick, pending }) {
+  return (
+    <button type="button" className="jr-btn jr-btn-evidentiary" onClick={onClick} disabled={pending}>
+      <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="15" fill="#fff" />
+        <path d="M9 17.5l4.5 4.5L23 11" stroke="#0f5c4c" strokeWidth="3.5" fill="none"
+          strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {pending ? 'Waiting for Evidentiary…' : 'Identify with Evidentiary'}
+    </button>
   )
 }
 

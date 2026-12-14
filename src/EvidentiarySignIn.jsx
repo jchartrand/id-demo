@@ -23,8 +23,10 @@ function Logo() {
 export default function EvidentiarySignIn({ onConfirmed, onCancel }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  // 'form' | 'verifying' | 'passkey' | 'thanks'
+  // 'form' | 'verifying' | 'passkey' | 'thanks' | 'signup' | 'signup-next'
   const [stage, setStage] = useState('form')
+  const [signupName, setSignupName] = useState('')
+  const [signupEmail, setSignupEmail] = useState('')
 
   const canConfirm = username.trim() !== '' && password !== ''
 
@@ -48,7 +50,45 @@ export default function EvidentiarySignIn({ onConfirmed, onCancel }) {
     <div className="cd-card" role="dialog" aria-labelledby="cd-title">
       <Logo />
 
-      {stage === 'thanks' ? (
+      {stage === 'signup' ? (
+        <form onSubmit={(e) => { e.preventDefault(); if (signupName.trim() && signupEmail.trim()) setStage('signup-next') }} noValidate>
+          <h1 id="cd-title" className="cd-title">Welcome to Evidentiary.</h1>
+          <p className="cd-explain">
+            Evidentiary lets you confirm who you are once, then share verified details, such as your
+            name, affiliation and ORCID iD, with the journals and services you choose. You stay in
+            control of what's shared, and with whom.
+          </p>
+          <label className="cd-field">
+            <span>Full name</span>
+            <input type="text" autoComplete="name" value={signupName}
+              onChange={(e) => setSignupName(e.target.value)} autoFocus />
+          </label>
+          <label className="cd-field">
+            <span>Email</span>
+            <input type="email" autoComplete="email" value={signupEmail}
+              onChange={(e) => setSignupEmail(e.target.value)} />
+          </label>
+          <div className="cd-actions">
+            <button type="button" className="cd-btn cd-btn-secondary" onClick={() => setStage('form')}>
+              Back to sign in
+            </button>
+            <button type="submit" className="cd-btn cd-btn-primary"
+              disabled={!signupName.trim() || !signupEmail.trim()}>
+              Continue
+            </button>
+          </div>
+        </form>
+      ) : stage === 'signup-next' ? (
+        <div>
+          <h1 id="cd-title" className="cd-title">Welcome to Evidentiary.</h1>
+          <div className="cd-placeholder">
+            Here's where the Evidentiary account creation would begin…
+          </div>
+          <button type="button" className="cd-btn cd-btn-secondary cd-btn-block" onClick={() => setStage('form')}>
+            Back to sign in
+          </button>
+        </div>
+      ) : stage === 'thanks' ? (
         <div className="cd-thanks" role="status">
           <div className="cd-thanks-check" aria-hidden="true">✓</div>
           <h1 id="cd-title">Thank you</h1>
@@ -113,6 +153,13 @@ export default function EvidentiarySignIn({ onConfirmed, onCancel }) {
             </svg>
             Sign in with a passkey
           </button>
+
+          <p className="cd-signup">
+            New to Evidentiary?{' '}
+            <button type="button" className="cd-link" onClick={() => setStage('signup')}>
+              Create an account
+            </button>
+          </p>
 
           <p className="cd-footnote">
             Evidentiary will share your verified name, email, affiliation and ORCID iD with this journal. Demo only — any
