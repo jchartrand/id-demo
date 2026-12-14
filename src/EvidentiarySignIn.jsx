@@ -11,16 +11,16 @@ function Logo() {
         <path d="M9 17.5l4.5 4.5L23 11" stroke="#fff" strokeWidth="3" fill="none"
           strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span>Civi<strong>Dens</strong></span>
+      <span><strong>Evidentiary</strong></span>
     </div>
   )
 }
 
 /**
- * The CiviDens sign-in screen. Used both inside the popup window and in the
+ * The Evidentiary sign-in screen. Used both inside the popup window and in the
  * in-page fallback dialog (when the browser blocks popups).
  */
-export default function CiviDensSignIn({ onConfirmed, onCancel }) {
+export default function EvidentiarySignIn({ onConfirmed, onCancel }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   // 'form' | 'verifying' | 'passkey' | 'thanks'
@@ -115,7 +115,7 @@ export default function CiviDensSignIn({ onConfirmed, onCancel }) {
           </button>
 
           <p className="cd-footnote">
-            CiviDens will share your verified ORCID iD with this journal. Demo only — any
+            Evidentiary will share your verified name, email, affiliation and ORCID iD with this journal. Demo only — any
             username and password will be accepted.
           </p>
         </form>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import CiviDensSignIn from './CiviDensSignIn.jsx'
+import EvidentiarySignIn from './EvidentiarySignIn.jsx'
 import { MESSAGE_TYPE } from './identity.js'
 
 const JOURNAL = 'Journal of Canadian Public Econometrics'
@@ -50,7 +50,7 @@ export default function SubmissionForm() {
   const [popupPending, setPopupPending] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
-  const [orcidFlash, setOrcidFlash] = useState(false)
+  const [identityFlash, setIdentityFlash] = useState(false)
   const popupRef = useRef(null)
 
   const set = (key) => (e) => {
@@ -59,15 +59,22 @@ export default function SubmissionForm() {
   }
 
   const applyIdentity = useCallback((identity) => {
-    setForm((f) => ({ ...f, orcid: identity.orcid }))
-    setVerifiedBy('CiviDens')
+    setForm((f) => ({
+      ...f,
+      givenName: identity.givenName,
+      familyName: identity.familyName,
+      email: identity.email,
+      affiliation: identity.affiliation,
+      orcid: identity.orcid,
+    }))
+    setVerifiedBy('Evidentiary')
     setPopupPending(false)
     setDialogOpen(false)
-    setOrcidFlash(true)
-    setTimeout(() => setOrcidFlash(false), 1600)
+    setIdentityFlash(true)
+    setTimeout(() => setIdentityFlash(false), 1600)
   }, [])
 
-  // Receive the result from the CiviDens popup window.
+  // Receive the result from the Evidentiary popup window.
   useEffect(() => {
     function onMessage(e) {
       if (e.origin !== window.location.origin) return
@@ -86,14 +93,14 @@ export default function SubmissionForm() {
     return () => clearInterval(t)
   }, [popupPending])
 
-  function openCiviDens() {
+  function openEvidentiary() {
     const w = 460
     const h = 660
     const left = window.screenX + (window.outerWidth - w) / 2
     const top = window.screenY + (window.outerHeight - h) / 2
     const popup = window.open(
-      `${import.meta.env.BASE_URL}cividens.html`,
-      'cividens',
+      `${import.meta.env.BASE_URL}evidentiary.html`,
+      'evidentiary',
       `popup=yes,width=${w},height=${h},left=${left},top=${top}`
     )
     if (popup) {
@@ -258,67 +265,52 @@ export default function SubmissionForm() {
           <section id="authors" className="jr-section">
             <h2><span>4</span> Authors</h2>
             <p className="jr-hint">
-              Enter the details of the submitting (corresponding) author. Co-authors can be added
-              after the submitting author's identity is confirmed.
+              The submitting (corresponding) author's details are provided by Evidentiary and can't be
+              edited here. Co-authors can be added after the submitting author has been identified.
             </p>
             <div className="jr-author-card">
               <div className="jr-author-head">
                 <span className="jr-tag">Submitting author</span>
                 <span className="jr-tag jr-tag-muted">Corresponding</span>
               </div>
-              <div className="jr-grid-2">
-                <Field label="Given name" required invalid={err(!form.givenName.trim())}>
-                  <input type="text" autoComplete="given-name" value={form.givenName} onChange={set('givenName')} />
-                </Field>
-                <Field label="Family name" required invalid={err(!form.familyName.trim())}>
-                  <input type="text" autoComplete="family-name" value={form.familyName} onChange={set('familyName')} />
-                </Field>
-              </div>
-              <div className="jr-grid-2">
-                <Field label="Email" required invalid={err(!/\S+@\S+\.\S+/.test(form.email))}>
-                  <input type="email" autoComplete="email" value={form.email} onChange={set('email')} />
-                </Field>
-                <Field label="Institution / affiliation">
-                  <input type="text" autoComplete="organization" value={form.affiliation} onChange={set('affiliation')} />
-                </Field>
-              </div>
 
-              <div className="jr-orcid-row">
-                <Field
-                  label={<><OrcidIcon /> ORCID iD</>}
-                  required
-                  invalid={err(!form.orcid)}
-                  hint={verifiedBy ? null : 'Filled in automatically when you confirm your identity.'}
-                >
-                  <input
-                    type="text"
-                    readOnly
-                    aria-readonly="true"
-                    value={form.orcid}
-                    placeholder="Not yet confirmed"
-                    className={`jr-readonly ${orcidFlash ? 'flash' : ''}`}
-                  />
-                </Field>
-                <div className="jr-orcid-action">
-                  {verifiedBy ? (
-                    <span className="jr-verified">
-                      <span aria-hidden="true">✓</span> Identity confirmed with {verifiedBy}
-                    </span>
-                  ) : (
-                    <button type="button" className="jr-btn jr-btn-cividens" onClick={openCiviDens}
+              <div className="jr-identify-bar">
+                {verifiedBy ? (
+                  <span className="jr-verified">
+                    <span aria-hidden="true">✓</span> Identified with {verifiedBy}
+                  </span>
+                ) : (
+                  <>
+                    <button type="button" className="jr-btn jr-btn-evidentiary" onClick={openEvidentiary}
                       disabled={popupPending}>
                       <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true">
                         <circle cx="16" cy="16" r="15" fill="#fff" />
                         <path d="M9 17.5l4.5 4.5L23 11" stroke="#0f5c4c" strokeWidth="3.5" fill="none"
                           strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
-                      {popupPending ? 'Waiting for CiviDens…' : 'Confirm my identity with CiviDens'}
+                      {popupPending ? 'Waiting for Evidentiary…' : 'Identify with Evidentiary'}
                     </button>
-                  )}
-                </div>
+                    <span className="jr-field-hint">The fields below are filled in once you've been identified.</span>
+                  </>
+                )}
               </div>
-              {err(!form.orcid) && (
-                <p className="jr-error">Please confirm your identity with CiviDens to add your ORCID iD.</p>
+
+              <div className="jr-grid-2">
+                <ReadOnlyField label="Given name" required value={form.givenName}
+                  invalid={err(!form.givenName)} flash={identityFlash} />
+                <ReadOnlyField label="Family name" required value={form.familyName}
+                  invalid={err(!form.familyName)} flash={identityFlash} />
+              </div>
+              <div className="jr-grid-2">
+                <ReadOnlyField label="Email" required value={form.email}
+                  invalid={err(!form.email)} flash={identityFlash} />
+                <ReadOnlyField label="Institution / affiliation" value={form.affiliation} flash={identityFlash} />
+              </div>
+              <ReadOnlyField label={<><OrcidIcon /> ORCID iD</>} required value={form.orcid} mono
+                invalid={err(!form.orcid)} flash={identityFlash} />
+
+              {err(!complete.authors) && (
+                <p className="jr-error jr-error-bottom">Please identify with Evidentiary to add the submitting author's details.</p>
               )}
             </div>
           </section>
@@ -366,7 +358,7 @@ export default function SubmissionForm() {
 
       {dialogOpen && (
         <div className="jr-overlay">
-          <CiviDensSignIn onConfirmed={applyIdentity} onCancel={() => setDialogOpen(false)} />
+          <EvidentiarySignIn onConfirmed={applyIdentity} onCancel={() => setDialogOpen(false)} />
         </div>
       )}
     </Shell>
@@ -394,7 +386,7 @@ function Shell({ children }) {
       </header>
       {children}
       <footer className="jr-footer">
-        Demonstration only. The {JOURNAL} and CiviDens are fictional; no data is sent anywhere.
+        Demonstration only. The {JOURNAL} and Evidentiary are fictional; no data is sent anywhere.
       </footer>
     </>
   )
@@ -409,6 +401,21 @@ function Field({ label, required, hint, invalid, children }) {
       {children}
       {hint && <span className="jr-field-hint">{hint}</span>}
     </label>
+  )
+}
+
+function ReadOnlyField({ label, required, value, invalid, flash, mono }) {
+  return (
+    <Field label={label} required={required} invalid={invalid}>
+      <input
+        type="text"
+        readOnly
+        aria-readonly="true"
+        value={value}
+        placeholder="Not yet identified"
+        className={`jr-readonly ${mono ? 'mono' : ''} ${flash ? 'flash' : ''}`}
+      />
+    </Field>
   )
 }
 

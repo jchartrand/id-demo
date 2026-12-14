@@ -9,7 +9,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
-        cividens: resolve(__dirname, 'cividens.html'),
+        evidentiary: resolve(__dirname, 'evidentiary.html'),
       },
     },
   },

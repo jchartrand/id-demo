@@ -1,8 +1,8 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
-import CiviDensSignIn from './CiviDensSignIn.jsx'
+import EvidentiarySignIn from './EvidentiarySignIn.jsx'
 import { MESSAGE_TYPE } from './identity.js'
-import './cividens.css'
+import './evidentiary.css'
 
 function finish(identity) {
   if (window.opener) {
@@ -17,5 +17,5 @@ function cancel() {
 
 document.body.classList.add('cd-popup-body')
 createRoot(document.getElementById('root')).render(
-  <CiviDensSignIn onConfirmed={finish} onCancel={cancel} />
+  <EvidentiarySignIn onConfirmed={finish} onCancel={cancel} />
 )
