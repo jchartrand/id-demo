@@ -1,1 +1,16 @@
 ## ID Demo
+
+A static React demo of a scholarly journal's manuscript submission form (the fictional
+*Journal of Canadian Public Econometrics*). The submitting author clicks
+**Confirm my identity with CiviDens**, signs in through a CiviDens popup, and their ORCID iD
+is filled into the read-only ORCID field.
+
+Live: https://jchartrand.github.io/id-demo/
+
+- `npm run dev`: run locally
+- `npm run build`: build to `dist/`
+- `npm run deploy`: build and publish to the `gh-pages` branch (GitHub Pages)
+
+The popup is `cividens.html`. It returns the identity to the form with `postMessage`. If the
+browser blocks the popup, the same sign-in screen opens as an in-page dialog. Any username and
+password are accepted; the ORCID iD returned is ORCID's example iD, 0000-0002-1825-0097.
