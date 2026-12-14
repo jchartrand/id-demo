@@ -1,0 +1,1 @@
+import{a as e,i as t,n,r,t as i}from"./evidentiary-CFPNUerm.js";e();var a=t(),o=n();function s(e){window.opener&&window.opener.postMessage({type:r,identity:e},window.location.origin),window.close()}function c(){window.close()}document.body.classList.add(`cd-popup-body`),(0,a.createRoot)(document.getElementById(`root`)).render((0,o.jsx)(i,{onConfirmed:s,onCancel:c}));
