@@ -4,35 +4,56 @@ import { MESSAGE_TYPE } from './identity.js'
 
 const JOURNAL = 'Journal of Canadian Public Econometrics'
 
-const ARTICLE_TYPES = [
-  'Research Article',
-  'Review Article',
-  'Short Communication',
-  'Methods Note',
-  'Commentary',
-]
+// Extra fields shown in the Article type section, depending on the type chosen.
+const TYPE_FIELDS = {
+  'Research Article': [
+    { key: 'jel', label: 'JEL classification codes', required: true, hint: 'Separate codes with semicolons, e.g. C23; H77; R12' },
+    { key: 'replicationUrl', label: 'Replication package URL', hint: 'Link to data and code, e.g. on Borealis or openICPSR' },
+    { key: 'preregistered', label: 'Was this study pre-registered?', type: 'select', options: ['No', 'Yes'] },
+  ],
+  'Review Article': [
+    { key: 'scope', label: 'Scope of the review', type: 'textarea', required: true, hint: 'Briefly describe the literature and questions covered' },
+    { key: 'period', label: 'Period of literature covered', hint: 'e.g. 1995–2025' },
+    { key: 'invited', label: 'Is this an invited review?', type: 'select', options: ['No', 'Yes, invited by the editors'] },
+  ],
+  'Short Communication': [
+    { key: 'wordCount', label: 'Main text word count', type: 'number', required: true, hint: 'Short communications are limited to 3,000 words' },
+    { key: 'fastTrack', label: 'Request fast-track review?', type: 'select', options: ['No', 'Yes'] },
+  ],
+  'Methods Note': [
+    { key: 'software', label: 'Software or package name', required: true },
+    { key: 'codeUrl', label: 'Code repository URL', required: true, hint: 'e.g. a GitHub or GitLab repository' },
+    { key: 'license', label: 'Software licence', type: 'select', options: ['MIT', 'Apache 2.0', 'GPL-3.0', 'BSD-3-Clause', 'Other'] },
+  ],
+  Commentary: [
+    { key: 'targetDoi', label: 'DOI of the article being commented on', required: true, hint: 'e.g. 10.1111/jcpe.12345' },
+    { key: 'targetAuthors', label: 'Authors of the original article' },
+  ],
+}
+const ARTICLE_TYPES = Object.keys(TYPE_FIELDS)
 
-const STEPS = [
-  { id: 'files', label: 'Upload files' },
+const SECTIONS = [
+  { id: 'authors', label: 'Authors' },
   { id: 'type', label: 'Article type' },
   { id: 'title', label: 'Title & abstract' },
-  { id: 'authors', label: 'Authors' },
+  { id: 'files', label: 'Upload files' },
   { id: 'details', label: 'Additional information' },
   { id: 'review', label: 'Review & submit' },
 ]
 
 const EMPTY = {
-  files: [],
-  articleType: '',
-  title: '',
-  runningTitle: '',
-  abstract: '',
-  keywords: '',
   givenName: '',
   familyName: '',
   email: '',
   affiliation: '',
   orcid: '',
+  articleType: '',
+  typeFields: {},
+  title: '',
+  runningTitle: '',
+  abstract: '',
+  keywords: '',
+  files: [],
   funding: '',
   conflict: '',
   dataAvailability: '',
@@ -51,11 +72,51 @@ export default function SubmissionForm() {
   const [submitted, setSubmitted] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
   const [identityFlash, setIdentityFlash] = useState(false)
+  const [openSections, setOpenSections] = useState(() => new Set(['authors']))
+  const [scrollTarget, setScrollTarget] = useState(null)
   const popupRef = useRef(null)
+
+  const identified = verifiedBy !== null
 
   const set = (key) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value
     setForm((f) => ({ ...f, [key]: value }))
+  }
+  const setTypeField = (key) => (e) => {
+    const value = e.target.value
+    setForm((f) => ({ ...f, typeFields: { ...f.typeFields, [key]: value } }))
+  }
+
+  // Scroll a section into view after it has been opened and rendered.
+  useEffect(() => {
+    if (!scrollTarget) return
+    document.getElementById(scrollTarget)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setScrollTarget(null)
+  }, [scrollTarget])
+
+  function toggle(id) {
+    setOpenSections((s) => {
+      const next = new Set(s)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  function openOnly(id) {
+    setOpenSections(new Set([id]))
+    setScrollTarget(id)
+  }
+
+  function goNext(id) {
+    const i = SECTIONS.findIndex((s) => s.id === id)
+    const next = SECTIONS[i + 1]
+    setOpenSections((s) => {
+      const n = new Set(s)
+      n.delete(id)
+      n.add(next.id)
+      return n
+    })
+    setScrollTarget(next.id)
   }
 
   const applyIdentity = useCallback((identity) => {
@@ -71,7 +132,12 @@ export default function SubmissionForm() {
     setPopupPending(false)
     setDialogOpen(false)
     setIdentityFlash(true)
-    setTimeout(() => setIdentityFlash(false), 1600)
+    // Let the author see their details arrive, then collapse Authors and move on.
+    setTimeout(() => {
+      setIdentityFlash(false)
+      setOpenSections(new Set(['type']))
+      setScrollTarget('type')
+    }, 1400)
   }, [])
 
   // Receive the result from the Evidentiary popup window.
@@ -113,18 +179,25 @@ export default function SubmissionForm() {
     }
   }
 
+  const typeFields = TYPE_FIELDS[form.articleType] ?? []
   const complete = {
-    files: form.files.length > 0,
-    type: form.articleType !== '',
+    authors: identified,
+    type:
+      form.articleType !== '' &&
+      typeFields.every((f) => !f.required || String(form.typeFields[f.key] ?? '').trim() !== ''),
     title: form.title.trim() !== '' && form.abstract.trim() !== '',
-    authors:
-      form.givenName.trim() !== '' &&
-      form.familyName.trim() !== '' &&
-      /\S+@\S+\.\S+/.test(form.email) &&
-      form.orcid !== '',
+    files: form.files.length > 0,
     details: form.conflict.trim() !== '' && form.agreeEthics,
   }
   const allComplete = Object.values(complete).every(Boolean)
+
+  const summaries = {
+    authors: identified && `${form.givenName} ${form.familyName} · ORCID ${form.orcid}`,
+    type: form.articleType,
+    title: form.title,
+    files: form.files.length > 0 && `${form.files.length} file${form.files.length > 1 ? 's' : ''}`,
+    details: complete.details && 'Declarations complete',
+  }
 
   function handleSubmit(e) {
     e.preventDefault()
@@ -133,8 +206,9 @@ export default function SubmissionForm() {
       window.scrollTo({ top: 0 })
     } else {
       setShowErrors(true)
-      const first = STEPS.find((s) => complete[s.id] === false)
-      document.getElementById(first.id)?.scrollIntoView({ behavior: 'smooth' })
+      const incomplete = SECTIONS.filter((s) => complete[s.id] === false).map((s) => s.id)
+      setOpenSections(new Set([...incomplete, 'review']))
+      setScrollTarget(incomplete[0])
     }
   }
 
@@ -157,6 +231,7 @@ export default function SubmissionForm() {
           </dl>
           <button className="jr-btn jr-btn-secondary" onClick={() => {
             setForm(EMPTY); setVerifiedBy(null); setSubmitted(false); setShowErrors(false)
+            setOpenSections(new Set(['authors']))
           }}>
             Start a new submission
           </button>
@@ -165,18 +240,40 @@ export default function SubmissionForm() {
     )
   }
 
+  const sectionProps = (id) => {
+    const i = SECTIONS.findIndex((s) => s.id === id)
+    return {
+      id,
+      num: i + 1,
+      title: SECTIONS[i].label,
+      done: complete[id],
+      summary: summaries[id],
+      open: openSections.has(id),
+      onToggle: () => toggle(id),
+      onNext: SECTIONS[i + 1] ? () => goNext(id) : null,
+    }
+  }
+
   return (
     <Shell>
       <div className="jr-layout">
         <aside className="jr-steps" aria-label="Submission steps">
           <p className="jr-steps-heading">New submission</p>
           <ol>
-            {STEPS.map((s, i) => {
+            {SECTIONS.map((s, i) => {
               const done = complete[s.id]
+              const locked = !identified && s.id !== 'authors'
               return (
-                <li key={s.id} className={done ? 'done' : ''}>
-                  <a href={`#${s.id}`}>
-                    <span className="jr-step-num">{done ? '✓' : i + 1}</span>
+                <li key={s.id} className={`${done ? 'done' : ''} ${locked ? 'locked' : ''} ${openSections.has(s.id) ? 'current' : ''}`}>
+                  <a
+                    href={`#${s.id}`}
+                    aria-disabled={locked}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      if (!locked) openOnly(s.id)
+                    }}
+                  >
+                    <span className="jr-step-num">{done ? '✓' : locked ? '🔒' : i + 1}</span>
                     {s.label}
                   </a>
                 </li>
@@ -184,7 +281,9 @@ export default function SubmissionForm() {
             })}
           </ol>
           <p className="jr-steps-help">
-            Need help? See the <a href="#guidelines">author guidelines</a>.
+            {identified
+              ? <>Need help? See the <a href="#guidelines">author guidelines</a>.</>
+              : 'Identify yourself as the submitting author to unlock the rest of the submission.'}
           </p>
         </aside>
 
@@ -192,78 +291,14 @@ export default function SubmissionForm() {
           <div className="jr-page-head">
             <h1>Submit your manuscript</h1>
             <p>
-              Complete each section below. Fields marked <span className="jr-req">*</span> are required.
+              {identified
+                ? <>Complete each section below. Fields marked <span className="jr-req">*</span> are required.</>
+                : 'Start by identifying yourself as the submitting author.'}
             </p>
           </div>
 
-          {/* 1. Files */}
-          <section id="files" className="jr-section">
-            <h2><span>1</span> Upload files</h2>
-            <p className="jr-hint">
-              Upload your main manuscript document. Accepted formats: .docx, .tex, .pdf. Figures and
-              supplementary files can be included in the same upload.
-            </p>
-            <label className={`jr-drop ${err(!complete.files) ? 'invalid' : ''}`}>
-              <input
-                type="file"
-                multiple
-                accept=".doc,.docx,.tex,.pdf,.zip,.png,.jpg,.tif"
-                onChange={(e) => setForm((f) => ({ ...f, files: Array.from(e.target.files) }))}
-              />
-              <span className="jr-drop-icon" aria-hidden="true">⬆</span>
-              <span><strong>Choose files</strong> or drag them here</span>
-            </label>
-            {form.files.length > 0 && (
-              <ul className="jr-files">
-                {form.files.map((f) => (
-                  <li key={f.name}>
-                    <span className="jr-file-icon" aria-hidden="true">📄</span>
-                    {f.name}
-                    <span className="jr-file-size">{(f.size / 1024).toFixed(0)} KB</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {err(!complete.files) && <p className="jr-error">Please upload your manuscript.</p>}
-          </section>
-
-          {/* 2. Article type */}
-          <section id="type" className="jr-section">
-            <h2><span>2</span> Article type</h2>
-            <div className="jr-radio-grid">
-              {ARTICLE_TYPES.map((t) => (
-                <label key={t} className={`jr-radio ${form.articleType === t ? 'checked' : ''}`}>
-                  <input type="radio" name="articleType" value={t}
-                    checked={form.articleType === t} onChange={set('articleType')} />
-                  {t}
-                </label>
-              ))}
-            </div>
-            {err(!complete.type) && <p className="jr-error">Please choose an article type.</p>}
-          </section>
-
-          {/* 3. Title & abstract */}
-          <section id="title" className="jr-section">
-            <h2><span>3</span> Title &amp; abstract</h2>
-            <Field label="Full title" required invalid={err(!form.title.trim())}>
-              <input type="text" value={form.title} onChange={set('title')} />
-            </Field>
-            <Field label="Running title" hint="Maximum 60 characters">
-              <input type="text" maxLength={60} value={form.runningTitle} onChange={set('runningTitle')} />
-            </Field>
-            <Field label="Abstract" required invalid={err(!form.abstract.trim())}
-              hint={`${wordCount(form.abstract)} / 250 words`}>
-              <textarea rows={7} value={form.abstract} onChange={set('abstract')} />
-            </Field>
-            <Field label="Keywords" hint="Separate keywords with semicolons">
-              <input type="text" value={form.keywords} onChange={set('keywords')}
-                placeholder="e.g. fiscal policy; panel data; provincial transfers" />
-            </Field>
-          </section>
-
-          {/* 4. Authors */}
-          <section id="authors" className="jr-section">
-            <h2><span>4</span> Authors</h2>
+          {/* Authors */}
+          <Section {...sectionProps('authors')} nextDisabled={!identified}>
             <p className="jr-hint">
               The submitting (corresponding) author's details are provided by Evidentiary and can't be
               edited here. Co-authors can be added after the submitting author has been identified.
@@ -275,7 +310,7 @@ export default function SubmissionForm() {
               </div>
 
               <div className="jr-identify-bar">
-                {verifiedBy ? (
+                {identified ? (
                   <span className="jr-verified">
                     <span aria-hidden="true">✓</span> Identified with {verifiedBy}
                   </span>
@@ -296,63 +331,146 @@ export default function SubmissionForm() {
               </div>
 
               <div className="jr-grid-2">
-                <ReadOnlyField label="Given name" required value={form.givenName}
-                  invalid={err(!form.givenName)} flash={identityFlash} />
-                <ReadOnlyField label="Family name" required value={form.familyName}
-                  invalid={err(!form.familyName)} flash={identityFlash} />
+                <ReadOnlyField label="Given name" required value={form.givenName} flash={identityFlash} />
+                <ReadOnlyField label="Family name" required value={form.familyName} flash={identityFlash} />
               </div>
               <div className="jr-grid-2">
-                <ReadOnlyField label="Email" required value={form.email}
-                  invalid={err(!form.email)} flash={identityFlash} />
+                <ReadOnlyField label="Email" required value={form.email} flash={identityFlash} />
                 <ReadOnlyField label="Institution / affiliation" value={form.affiliation} flash={identityFlash} />
               </div>
-              <ReadOnlyField label={<><OrcidIcon /> ORCID iD</>} required value={form.orcid} mono
-                invalid={err(!form.orcid)} flash={identityFlash} />
-
-              {err(!complete.authors) && (
-                <p className="jr-error jr-error-bottom">Please identify with Evidentiary to add the submitting author's details.</p>
-              )}
+              <ReadOnlyField label={<><OrcidIcon /> ORCID iD</>} required value={form.orcid} mono flash={identityFlash} />
             </div>
-          </section>
+          </Section>
 
-          {/* 5. Additional information */}
-          <section id="details" className="jr-section">
-            <h2><span>5</span> Additional information</h2>
-            <Field label="Funding information" hint="List funders and grant numbers, or “None”.">
-              <textarea rows={2} value={form.funding} onChange={set('funding')} />
-            </Field>
-            <Field label="Conflict of interest statement" required invalid={err(!form.conflict.trim())}>
-              <textarea rows={2} value={form.conflict} onChange={set('conflict')}
-                placeholder="The authors declare no conflicts of interest." />
-            </Field>
-            <Field label="Data availability statement">
-              <textarea rows={2} value={form.dataAvailability} onChange={set('dataAvailability')} />
-            </Field>
-            <label className={`jr-check ${err(!form.agreeEthics) ? 'invalid' : ''}`}>
-              <input type="checkbox" checked={form.agreeEthics} onChange={set('agreeEthics')} />
-              <span>
-                I confirm this manuscript is original, is not under consideration elsewhere, and that
-                all authors have approved its submission. <span className="jr-req">*</span>
-              </span>
-            </label>
-          </section>
+          {identified && (
+            <>
+              {/* Article type */}
+              <Section {...sectionProps('type')}>
+                <div className="jr-radio-grid">
+                  {ARTICLE_TYPES.map((t) => (
+                    <label key={t} className={`jr-radio ${form.articleType === t ? 'checked' : ''}`}>
+                      <input type="radio" name="articleType" value={t}
+                        checked={form.articleType === t} onChange={set('articleType')} />
+                      {t}
+                    </label>
+                  ))}
+                </div>
+                {err(!form.articleType) && <p className="jr-error">Please choose an article type.</p>}
 
-          {/* 6. Review */}
-          <section id="review" className="jr-section">
-            <h2><span>6</span> Review &amp; submit</h2>
-            <ul className="jr-checklist">
-              {STEPS.slice(0, 5).map((s) => (
-                <li key={s.id} className={complete[s.id] ? 'ok' : ''}>
-                  <span aria-hidden="true">{complete[s.id] ? '✓' : '○'}</span>
-                  <a href={`#${s.id}`}>{s.label}</a>
-                </li>
-              ))}
-            </ul>
-            <div className="jr-submit-bar">
-              <button type="button" className="jr-btn jr-btn-secondary">Save draft</button>
-              <button type="submit" className="jr-btn jr-btn-primary">Submit manuscript</button>
-            </div>
-          </section>
+                {typeFields.length > 0 && (
+                  <div className="jr-type-fields" key={form.articleType}>
+                    <h3>{form.articleType} details</h3>
+                    {typeFields.map((f) => {
+                      const value = form.typeFields[f.key] ?? (f.type === 'select' ? f.options[0] : '')
+                      const invalid = err(f.required && !String(form.typeFields[f.key] ?? '').trim())
+                      return (
+                        <Field key={f.key} label={f.label} required={f.required} hint={f.hint} invalid={invalid}>
+                          {f.type === 'select' ? (
+                            <select value={value} onChange={setTypeField(f.key)}>
+                              {f.options.map((o) => <option key={o}>{o}</option>)}
+                            </select>
+                          ) : f.type === 'textarea' ? (
+                            <textarea rows={3} value={value} onChange={setTypeField(f.key)} />
+                          ) : (
+                            <input type={f.type ?? 'text'} min={f.type === 'number' ? 0 : undefined}
+                              value={value} onChange={setTypeField(f.key)} />
+                          )}
+                        </Field>
+                      )
+                    })}
+                  </div>
+                )}
+              </Section>
+
+              {/* Title & abstract */}
+              <Section {...sectionProps('title')}>
+                <Field label="Full title" required invalid={err(!form.title.trim())}>
+                  <input type="text" value={form.title} onChange={set('title')} />
+                </Field>
+                <Field label="Running title" hint="Maximum 60 characters">
+                  <input type="text" maxLength={60} value={form.runningTitle} onChange={set('runningTitle')} />
+                </Field>
+                <Field label="Abstract" required invalid={err(!form.abstract.trim())}
+                  hint={`${wordCount(form.abstract)} / 250 words`}>
+                  <textarea rows={7} value={form.abstract} onChange={set('abstract')} />
+                </Field>
+                <Field label="Keywords" hint="Separate keywords with semicolons">
+                  <input type="text" value={form.keywords} onChange={set('keywords')}
+                    placeholder="e.g. fiscal policy; panel data; provincial transfers" />
+                </Field>
+              </Section>
+
+              {/* Upload */}
+              <Section {...sectionProps('files')}>
+                <p className="jr-hint">
+                  Upload your main manuscript document. Accepted formats: .docx, .tex, .pdf. Figures and
+                  supplementary files can be included in the same upload.
+                </p>
+                <label className={`jr-drop ${err(!complete.files) ? 'invalid' : ''}`}>
+                  <input
+                    type="file"
+                    multiple
+                    accept=".doc,.docx,.tex,.pdf,.zip,.png,.jpg,.tif"
+                    onChange={(e) => setForm((f) => ({ ...f, files: Array.from(e.target.files) }))}
+                  />
+                  <span className="jr-drop-icon" aria-hidden="true">⬆</span>
+                  <span><strong>Choose files</strong> or drag them here</span>
+                </label>
+                {form.files.length > 0 && (
+                  <ul className="jr-files">
+                    {form.files.map((f) => (
+                      <li key={f.name}>
+                        <span className="jr-file-icon" aria-hidden="true">📄</span>
+                        {f.name}
+                        <span className="jr-file-size">{(f.size / 1024).toFixed(0)} KB</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {err(!complete.files) && <p className="jr-error">Please upload your manuscript.</p>}
+              </Section>
+
+              {/* Additional information */}
+              <Section {...sectionProps('details')}>
+                <Field label="Funding information" hint="List funders and grant numbers, or “None”.">
+                  <textarea rows={2} value={form.funding} onChange={set('funding')} />
+                </Field>
+                <Field label="Conflict of interest statement" required invalid={err(!form.conflict.trim())}>
+                  <textarea rows={2} value={form.conflict} onChange={set('conflict')}
+                    placeholder="The authors declare no conflicts of interest." />
+                </Field>
+                <Field label="Data availability statement">
+                  <textarea rows={2} value={form.dataAvailability} onChange={set('dataAvailability')} />
+                </Field>
+                <label className={`jr-check ${err(!form.agreeEthics) ? 'invalid' : ''}`}>
+                  <input type="checkbox" checked={form.agreeEthics} onChange={set('agreeEthics')} />
+                  <span>
+                    I confirm this manuscript is original, is not under consideration elsewhere, and that
+                    all authors have approved its submission. <span className="jr-req">*</span>
+                  </span>
+                </label>
+              </Section>
+
+              {/* Review & submit */}
+              <Section {...sectionProps('review')}>
+                <ul className="jr-checklist">
+                  {SECTIONS.slice(0, -1).map((s) => (
+                    <li key={s.id} className={complete[s.id] ? 'ok' : ''}>
+                      <span aria-hidden="true">{complete[s.id] ? '✓' : '○'}</span>
+                      <a href={`#${s.id}`} onClick={(e) => { e.preventDefault(); openOnly(s.id) }}>
+                        {s.label}
+                      </a>
+                      {summaries[s.id] && <span className="jr-checklist-summary">{summaries[s.id]}</span>}
+                    </li>
+                  ))}
+                </ul>
+                <div className="jr-submit-bar">
+                  <button type="button" className="jr-btn jr-btn-secondary">Save draft</button>
+                  <button type="submit" className="jr-btn jr-btn-primary">Submit manuscript</button>
+                </div>
+              </Section>
+            </>
+          )}
         </form>
       </div>
 
@@ -362,6 +480,34 @@ export default function SubmissionForm() {
         </div>
       )}
     </Shell>
+  )
+}
+
+function Section({ id, num, title, done, summary, open, onToggle, onNext, nextDisabled, children }) {
+  return (
+    <section id={id} className={`jr-section jr-accordion ${open ? 'open' : ''} ${done ? 'done' : ''}`}>
+      <h2>
+        <button type="button" className="jr-accordion-head" aria-expanded={open}
+          aria-controls={`${id}-body`} onClick={onToggle}>
+          <span className="jr-section-num">{done ? '✓' : num}</span>
+          <span className="jr-accordion-title">{title}</span>
+          {!open && summary && <span className="jr-accordion-summary">{summary}</span>}
+          <span className="jr-chevron" aria-hidden="true">▾</span>
+        </button>
+      </h2>
+      {open && (
+        <div id={`${id}-body`} className="jr-accordion-body">
+          {children}
+          {onNext && (
+            <div className="jr-next-bar">
+              <button type="button" className="jr-btn jr-btn-primary" onClick={onNext} disabled={nextDisabled}>
+                Next Section <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -404,9 +550,9 @@ function Field({ label, required, hint, invalid, children }) {
   )
 }
 
-function ReadOnlyField({ label, required, value, invalid, flash, mono }) {
+function ReadOnlyField({ label, required, value, flash, mono }) {
   return (
-    <Field label={label} required={required} invalid={invalid}>
+    <Field label={label} required={required}>
       <input
         type="text"
         readOnly
