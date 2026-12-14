@@ -393,7 +393,8 @@ export default function SubmissionForm() {
                 ) : manualEntry ? (
                   <>
                     <span className="jr-manual-note">
-                      You're entering your details manually, so they won't be verified.
+                      You're entering your details manually, so they won't be verified. Note that using
+                      Evidentiary will accelerate your submission.
                     </span>
                     <button type="button" className="jr-link-btn" onClick={openEvidentiary} disabled={popupPending}>
                       {popupPending ? 'Waiting for Evidentiary…' : 'Identify with Evidentiary instead'}
