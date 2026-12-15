@@ -5,7 +5,13 @@ A static React demo of a scholarly journal's manuscript submission form (the fic
 **Identify with Evidentiary**, signs in through an Evidentiary popup, and the read-only author fields (name, email,
 affiliation, ORCID iD) are filled in from their verified identity. They can instead add their
 details manually. Co-authors can be invited by email to confirm with Evidentiary, or added
-manually. The Evidentiary popup also has a placeholder "Create an account" flow.
+manually.
+
+"Create an account" in the Evidentiary popup opens `evidentiary-signup.html` in a new tab: a
+simulated identity-verification sign-up (email, phone and second-email codes, two-factor
+authentication, ORCID iD with checksum validation, a liveness selfie check, a photo-ID check and an
+assurance summary). The new account is kept in the browser's localStorage, and signing in with it
+sends its details to the journal form.
 
 Live: https://jchartrand.github.io/id-demo/
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { DEMO_IDENTITY, REQUESTING_PARTY } from './identity.js'
+import { REQUESTING_PARTY } from './identity.js'
+import { identityFor, loadAccount, onAccountCreated } from './account.js'
 
 const THANK_YOU_MS = 2000
 
@@ -23,23 +24,39 @@ function Logo() {
 export default function EvidentiarySignIn({ onConfirmed, onCancel }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  // 'form' | 'verifying' | 'passkey' | 'thanks' | 'signup' | 'signup-next'
+  // 'form' | 'verifying' | 'passkey' | 'thanks'
   const [stage, setStage] = useState('form')
-  const [signupName, setSignupName] = useState('')
-  const [signupEmail, setSignupEmail] = useState('')
+  const [newAccount, setNewAccount] = useState(false)
+  const [identity, setIdentity] = useState(null)
+
+  // When the registration tab finishes, fill in the new username here.
+  useEffect(() => onAccountCreated((email) => {
+    setUsername(email)
+    setPassword('')
+    setNewAccount(true)
+    window.focus()
+  }), [])
+
+  function openSignup() {
+    window.open(`${import.meta.env.BASE_URL}evidentiary-signup.html`, '_blank')
+  }
 
   const canConfirm = username.trim() !== '' && password !== ''
 
   useEffect(() => {
     if (stage === 'verifying' || stage === 'passkey') {
-      const t = setTimeout(() => setStage('thanks'), stage === 'passkey' ? 1500 : 700)
+      const t = setTimeout(() => {
+        // A passkey signs in the registered account if there is one.
+        setIdentity(identityFor(stage === 'passkey' ? loadAccount()?.email ?? null : username))
+        setStage('thanks')
+      }, stage === 'passkey' ? 1500 : 700)
       return () => clearTimeout(t)
     }
     if (stage === 'thanks') {
-      const t = setTimeout(() => onConfirmed(DEMO_IDENTITY), THANK_YOU_MS)
+      const t = setTimeout(() => onConfirmed(identity), THANK_YOU_MS)
       return () => clearTimeout(t)
     }
-  }, [stage, onConfirmed])
+  }, [stage, onConfirmed, identity, username])
 
   function submit(e) {
     e.preventDefault()
@@ -50,45 +67,7 @@ export default function EvidentiarySignIn({ onConfirmed, onCancel }) {
     <div className="cd-card" role="dialog" aria-labelledby="cd-title">
       <Logo />
 
-      {stage === 'signup' ? (
-        <form onSubmit={(e) => { e.preventDefault(); if (signupName.trim() && signupEmail.trim()) setStage('signup-next') }} noValidate>
-          <h1 id="cd-title" className="cd-title">Welcome to Evidentiary.</h1>
-          <p className="cd-explain">
-            Evidentiary lets you confirm who you are once, then share verified details, such as your
-            name, affiliation and ORCID iD, with the journals and services you choose. You stay in
-            control of what's shared, and with whom.
-          </p>
-          <label className="cd-field">
-            <span>Full name</span>
-            <input type="text" autoComplete="name" value={signupName}
-              onChange={(e) => setSignupName(e.target.value)} autoFocus />
-          </label>
-          <label className="cd-field">
-            <span>Email</span>
-            <input type="email" autoComplete="email" value={signupEmail}
-              onChange={(e) => setSignupEmail(e.target.value)} />
-          </label>
-          <div className="cd-actions">
-            <button type="button" className="cd-btn cd-btn-secondary" onClick={() => setStage('form')}>
-              Back to sign in
-            </button>
-            <button type="submit" className="cd-btn cd-btn-primary"
-              disabled={!signupName.trim() || !signupEmail.trim()}>
-              Continue
-            </button>
-          </div>
-        </form>
-      ) : stage === 'signup-next' ? (
-        <div>
-          <h1 id="cd-title" className="cd-title">Welcome to Evidentiary.</h1>
-          <div className="cd-placeholder">
-            Here's where the Evidentiary account creation would begin…
-          </div>
-          <button type="button" className="cd-btn cd-btn-secondary cd-btn-block" onClick={() => setStage('form')}>
-            Back to sign in
-          </button>
-        </div>
-      ) : stage === 'thanks' ? (
+      {stage === 'thanks' ? (
         <div className="cd-thanks" role="status">
           <div className="cd-thanks-check" aria-hidden="true">✓</div>
           <h1 id="cd-title">Thank you</h1>
@@ -103,6 +82,11 @@ export default function EvidentiarySignIn({ onConfirmed, onCancel }) {
       ) : (
         <form onSubmit={submit} noValidate>
           <h1 id="cd-title" className="cd-title">Confirm your identity</h1>
+          {newAccount && (
+            <p className="cd-banner" role="status">
+              ✓ Your Evidentiary account is ready. Enter your password to continue.
+            </p>
+          )}
           <p className="cd-prompt">
             You have been asked by <strong>{REQUESTING_PARTY}</strong> to confirm your identity.
           </p>
@@ -156,9 +140,10 @@ export default function EvidentiarySignIn({ onConfirmed, onCancel }) {
 
           <p className="cd-signup">
             New to Evidentiary?{' '}
-            <button type="button" className="cd-link" onClick={() => setStage('signup')}>
+            <button type="button" className="cd-link" onClick={openSignup}>
               Create an account
             </button>
+            <span className="cd-newtab"> (opens in a new tab)</span>
           </p>
 
           <p className="cd-footnote">

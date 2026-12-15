@@ -10,6 +10,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         evidentiary: resolve(__dirname, 'evidentiary.html'),
+        signup: resolve(__dirname, 'evidentiary-signup.html'),
       },
     },
   },

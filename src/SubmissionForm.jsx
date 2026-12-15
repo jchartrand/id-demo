@@ -219,7 +219,7 @@ export default function SubmissionForm() {
 
   function openEvidentiary() {
     const w = 460
-    const h = 720
+    const h = 760
     const left = window.screenX + (window.outerWidth - w) / 2
     const top = window.screenY + (window.outerHeight - h) / 2
     const popup = window.open(
