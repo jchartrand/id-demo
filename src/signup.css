@@ -177,3 +177,8 @@ body { margin: 0; }
 .su-toast-code { font-family: ui-monospace, Menlo, monospace; font-weight: 700; font-size: 16px; letter-spacing: .12em; background: var(--su-soft); padding: 1px 6px; border-radius: 4px; user-select: all; }
 .su-toast-demo { font-size: 11px; color: #8a9c97; }
 @keyframes su-slide { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.su-password { position: relative; display: block; }
+.su-password .su-input { padding-right: 64px; }
+.su-show { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font: inherit; font-size: 13px; font-weight: 600; color: var(--su-green); background: none; border: 0; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.su-show:hover { background: var(--su-soft); }

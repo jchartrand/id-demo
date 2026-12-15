@@ -37,7 +37,7 @@ export default function EvidentiarySignup() {
   const [step, setStep] = useState(0)
   const [maxStep, setMaxStep] = useState(0)
   const [data, setData] = useState({
-    givenName: '', familyName: '', email: '', password: '', confirm: '', humanChecked: false,
+    givenName: '', familyName: '', email: '', password: '', humanChecked: false,
     agree: false, emailVerified: false,
     country: 'CA', phone: '', phoneVerified: false, email2: '', email2Verified: false,
     mfaMethod: 'app', mfaDone: false, recoverySaved: false,
@@ -149,9 +149,10 @@ function AccountStep({ data, update, sendCode, next }) {
   const [phase, setPhase] = useState(data.emailVerified ? 'done' : 'form')
   const [code, setCode] = useState(null)
   const strength = passwordStrength(data.password)
+  const [showPassword, setShowPassword] = useState(false)
   const ready =
     data.givenName.trim() && data.familyName.trim() && EMAIL_RE.test(data.email) &&
-    strength.score >= 3 && data.password === data.confirm && data.humanChecked && data.agree
+    strength.score >= 3 && data.humanChecked && data.agree
 
   if (phase === 'verify') {
     return (
@@ -180,7 +181,7 @@ function AccountStep({ data, update, sendCode, next }) {
       if (data.emailVerified) return next()
       setCode(sendCode('email', data.email))
       setPhase('verify')
-    }} noValidate>
+    }} noValidate id="signup" name="signup" method="post" action="#">
       <h1>Welcome to Evidentiary.</h1>
       <p className="su-lead">
         Evidentiary lets you prove who you are once, then share verified details, such as your name,
@@ -188,30 +189,42 @@ function AccountStep({ data, update, sendCode, next }) {
         about five minutes, and you'll need your phone and a photo ID.
       </p>
 
+      {/* Single password field (no confirm field): Safari on macOS 27 crashes when filling a
+          generated "strong password" into a password + confirm-password pair. */}
       <div className="su-grid-2">
-        <TextField label="Given name" autoComplete="given-name" value={data.givenName}
-          onChange={(v) => update({ givenName: v })} autoFocus />
-        <TextField label="Family name" autoComplete="family-name" value={data.familyName}
-          onChange={(v) => update({ familyName: v })} />
+        <TextField label="Given name" id="given-name" name="given-name" autoComplete="given-name"
+          value={data.givenName} onChange={(v) => update({ givenName: v })} autoFocus />
+        <TextField label="Family name" id="family-name" name="family-name" autoComplete="family-name"
+          value={data.familyName} onChange={(v) => update({ familyName: v })} />
       </div>
-      <TextField label="Email" type="email" autoComplete="email" value={data.email}
-        hint="This will be your username."
+      <TextField label="Email" type="email" id="username" name="username" autoComplete="username"
+        value={data.email} hint="This will be your username."
         onChange={(v) => update({ email: v, emailVerified: false })} />
-      <div className="su-grid-2">
-        <div>
-          <TextField label="Password" type="password" autoComplete="new-password" value={data.password}
-            onChange={(v) => update({ password: v })} />
-          {data.password && (
-            <div className={`su-strength s${strength.score}`}>
-              <div className="su-strength-bar"><span /><span /><span /><span /></div>
-              <span>{strength.label}</span>
-            </div>
-          )}
-        </div>
-        <TextField label="Confirm password" type="password" autoComplete="new-password" value={data.confirm}
-          onChange={(v) => update({ confirm: v })}
-          error={data.confirm && data.confirm !== data.password ? "Passwords don't match" : null} />
+      <div className="su-field">
+        <label className="su-label" htmlFor="new-password">Password</label>
+        <span className="su-password">
+          <input
+            className="su-input"
+            id="new-password"
+            name="new-password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            passwordrules="minlength: 12; required: lower; required: upper; required: digit; required: [-!@#$%^&*_+=?];"
+            value={data.password}
+            onChange={(e) => update({ password: e.target.value })}
+          />
+          <button type="button" className="su-show" onClick={() => setShowPassword((s) => !s)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
+            {showPassword ? 'Hide' : 'Show'}
+          </button>
+        </span>
       </div>
+      {data.password && (
+        <div className={`su-strength s${strength.score}`}>
+          <div className="su-strength-bar"><span /><span /><span /><span /></div>
+          <span>{strength.label}</span>
+        </div>
+      )}
       <p className="su-hint">Use at least 12 characters with a mix of letters, numbers and symbols.</p>
 
       <HumanCheck checked={data.humanChecked} onChecked={() => update({ humanChecked: true })} />
