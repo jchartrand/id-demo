@@ -451,6 +451,10 @@ function CodeEntry({ expected, onVerified, onResend, compact }) {
   const [value, setValue] = useState('')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const verifyRef = useRef(null)
+  const [filled, setFilled] = useState(0)
+  // After "Fill in code", move focus to Verify once it is enabled, so Enter submits.
+  useEffect(() => { if (filled) verifyRef.current?.focus() }, [filled])
   async function verify(e) {
     e?.preventDefault()
     setBusy(true)
@@ -461,7 +465,8 @@ function CodeEntry({ expected, onVerified, onResend, compact }) {
   }
   return (
     <div className="su-code-box" ref={boxRef}>
-    {shown && <Toast key={shown.id} toast={shown} onClose={closeToast} />}
+    {shown && <Toast key={shown.id} toast={shown} onClose={closeToast}
+      onUse={() => { setValue(shown.code); setError(null); setFilled((n) => n + 1) }} />}
     <div className={`su-code ${compact ? 'compact' : ''}`}>
       <input
         className="su-code-input"
@@ -475,7 +480,7 @@ function CodeEntry({ expected, onVerified, onResend, compact }) {
         onChange={(e) => { setValue(e.target.value.replace(/\D/g, '')); setError(null) }}
         onKeyDown={(e) => { if (e.key === 'Enter' && value.length === 6) verify(e) }}
       />
-      <button type="button" className="su-btn su-btn-primary" disabled={value.length !== 6 || busy} onClick={verify}>
+      <button type="button" ref={verifyRef} className="su-btn su-btn-primary" disabled={value.length !== 6 || busy} onClick={verify}>
         {busy ? 'Checking…' : 'Verify'}
       </button>
       {onResend && <button type="button" className="su-link" onClick={onResend}>Resend code</button>}
@@ -1081,7 +1086,7 @@ function TextField({ label, hint, error, onChange, ...rest }) {
   )
 }
 
-function Toast({ toast, onClose }) {
+function Toast({ toast, onClose, onUse }) {
   const sms = toast.channel === 'sms'
   return (
     <div className="su-toast" role="status" aria-live="polite">
@@ -1095,6 +1100,11 @@ function Toast({ toast, onClose }) {
         Your Evidentiary verification code is <span className="su-toast-code">{toast.code}</span>.
         {sms ? ' Don\'t share it with anyone.' : ` It was requested for ${toast.to}.`}
       </p>
+      {onUse && (
+        <button type="button" className="su-btn su-btn-secondary su-btn-sm su-toast-use" onClick={onUse}>
+          ↓ Fill in code
+        </button>
+      )}
       <span className="su-toast-demo">Simulated {sms ? 'text message' : 'email'}, for the demo</span>
     </div>
   )

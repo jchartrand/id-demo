@@ -194,3 +194,4 @@ body { margin: 0; }
 .su-pw-offer-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .su-btn-sm { font-size: 14px; padding: 7px 12px; }
 .su-pw-supplied { color: var(--su-green); }
+.su-toast-use { display: flex; margin: 2px 0 8px; }
