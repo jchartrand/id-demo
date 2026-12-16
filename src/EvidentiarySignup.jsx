@@ -1057,19 +1057,35 @@ function ReviewStep({ data, back, onFinish }) {
 
 function Created({ email }) {
   const [closeFailed, setCloseFailed] = useState(false)
+
+  // Bring back the "Confirm your identity" window that opened this tab (its username is already
+  // filled in), then close this tab. If that window is gone, open the sign-in page here instead.
+  function go() {
+    const signIn = window.opener
+    if (signIn && !signIn.closed) {
+      signIn.focus()
+      window.close()
+      setTimeout(() => setCloseFailed(true), 300)
+    } else {
+      window.location.href =
+        `${import.meta.env.BASE_URL}evidentiary.html?username=${encodeURIComponent(email)}`
+    }
+  }
+
   return (
     <main className="su-card su-created">
       <div className="su-big-check" aria-hidden="true">✓</div>
       <h1>Your Evidentiary account is ready</h1>
       <p className="su-lead">
-        Go back to the sign-in window and sign in as <strong>{email}</strong> to confirm your identity
-        with the journal. We've filled in your username there.
+        Now go back to <strong>Confirm your identity</strong> and sign in as <strong>{email}</strong>
+        {' '}to confirm your identity with the journal. We've filled in your username there.
       </p>
-      <button type="button" className="su-btn su-btn-primary"
-        onClick={() => { window.close(); setTimeout(() => setCloseFailed(true), 300) }}>
-        Close this tab
+      <button type="button" className="su-btn su-btn-primary su-btn-go" onClick={go} autoFocus>
+        Go →
       </button>
-      {closeFailed && <p className="su-hint">You can close this tab now.</p>}
+      {closeFailed && (
+        <p className="su-hint">The sign-in window is open in another window or tab. You can close this tab.</p>
+      )}
     </main>
   )
 }

@@ -35,6 +35,22 @@ export function onAccountCreated(onCreated) {
   return () => ch.removeEventListener('message', handler)
 }
 
+/** Sends a confirmed identity to the journal page when the sign-in page has no opener to post to. */
+export function broadcastIdentity(identity) {
+  getChannel()?.postMessage({ type: 'identity-confirmed', identity })
+}
+
+/** Calls onIdentity(identity) when a sign-in page without an opener confirms an identity. */
+export function onIdentityBroadcast(onIdentity) {
+  const ch = getChannel()
+  if (!ch) return () => {}
+  const handler = (e) => {
+    if (e.data?.type === 'identity-confirmed' && e.data.identity) onIdentity(e.data.identity)
+  }
+  ch.addEventListener('message', handler)
+  return () => ch.removeEventListener('message', handler)
+}
+
 /** The identity to share: the registered account if the username matches it, else the demo one. */
 export function identityFor(username) {
   const account = loadAccount()

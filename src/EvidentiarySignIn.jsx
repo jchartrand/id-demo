@@ -22,11 +22,13 @@ function Logo() {
  * in-page fallback dialog (when the browser blocks popups).
  */
 export default function EvidentiarySignIn({ onConfirmed, onCancel }) {
-  const [username, setUsername] = useState('')
+  // The registration page's "Go" button can open this page with ?username=, if the popup is gone.
+  const prefill = new URLSearchParams(window.location.search).get('username')
+  const [username, setUsername] = useState(prefill ?? '')
   const [password, setPassword] = useState('')
   // 'form' | 'verifying' | 'passkey' | 'thanks'
   const [stage, setStage] = useState('form')
-  const [newAccount, setNewAccount] = useState(false)
+  const [newAccount, setNewAccount] = useState(Boolean(prefill))
   const [identity, setIdentity] = useState(null)
 
   // When the registration tab finishes, fill in the new username here.

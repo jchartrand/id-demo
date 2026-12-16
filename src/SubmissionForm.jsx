@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import EvidentiarySignIn from './EvidentiarySignIn.jsx'
 import { MESSAGE_TYPE } from './identity.js'
+import { onIdentityBroadcast } from './account.js'
 
 const JOURNAL = 'Journal of Canadian Public Econometrics'
 
@@ -205,7 +206,12 @@ export default function SubmissionForm() {
       if (e.data?.type === MESSAGE_TYPE && e.data.identity) applyIdentity(e.data.identity)
     }
     window.addEventListener('message', onMessage)
-    return () => window.removeEventListener('message', onMessage)
+    // A sign-in page opened from the registration tab (after the popup was closed) broadcasts instead.
+    const unsubscribe = onIdentityBroadcast(applyIdentity)
+    return () => {
+      window.removeEventListener('message', onMessage)
+      unsubscribe()
+    }
   }, [applyIdentity])
 
   // Notice if the user closes the popup without confirming.
