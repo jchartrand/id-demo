@@ -559,7 +559,7 @@ function MfaStep({ data, update, next, back }) {
                   <button type="button" className="su-btn su-btn-primary" disabled={totp.length !== 6}
                     onClick={() => update({ mfaDone: true })}>Verify</button>
                 </div>
-                <p className="su-hint">Demo: any 6 digits will work.</p>
+                <p className="su-demo-note">Demo: any 6 digits will work.</p>
               </div>
             </div>
           )}

@@ -195,3 +195,4 @@ body { margin: 0; }
 .su-btn-sm { font-size: 14px; padding: 7px 12px; }
 .su-pw-supplied { color: var(--su-green); }
 .su-toast-use { display: flex; margin: 2px 0 8px; }
+.su-demo-note { font-size: 16px; font-weight: 700; color: #c2410c; margin: 8px 0 0; }
