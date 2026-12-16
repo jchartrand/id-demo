@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { formatOrcid, orcidChecksumOk, saveAccount } from './account.js'
 
 // Account registration for Evidentiary. Every check here is simulated for the demo:
@@ -24,6 +24,24 @@ const COUNTRIES = [
 ]
 const dialFor = (id) => COUNTRIES.find((c) => c.id === id)?.dial ?? ''
 const randomCode = () => String(Math.floor(100000 + Math.random() * 900000))
+
+// The simulated email/SMS notification is shown beside the code field it belongs to.
+const ToastContext = createContext({ toast: null, closeToast: () => {} })
+
+// Browsers offer to generate a password only for type="password" fields. To keep Safari's
+// "Use Strong Password" (which crashes Safari 27 on some forms) out of the way, the field is a
+// text input masked with CSS, and the page makes its own offer instead.
+const CAN_MASK = typeof CSS !== 'undefined' && CSS.supports?.('-webkit-text-security', 'disc')
+function strongPassword() {
+  const lower = 'abcdefghijkmnopqrstuvwxyz', upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ', digits = '23456789'
+  const rand = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n
+  const pick = (set) => set[rand(set.length)]
+  const chars = Array.from({ length: 18 }, () => pick(lower))
+  chars[rand(18)] = pick(upper)
+  let i; do { i = rand(18) } while (/[A-Z]/.test(chars[i])); chars[i] = pick(digits)
+  const groups = [chars.slice(0, 6), chars.slice(6, 12), chars.slice(12)].map((g) => g.join(''))
+  return groups.join('-')
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // Simple behavioural signals, the kind of passive data bot-detection services weigh.
@@ -90,6 +108,7 @@ export default function EvidentiarySignup() {
   const current = STEPS[step].id
 
   return (
+    <ToastContext.Provider value={{ toast, closeToast }}>
     <div className="su-page">
       <header className="su-header">
         <div className="su-header-inner">
@@ -138,8 +157,8 @@ export default function EvidentiarySignup() {
         </div>
       )}
 
-      {toast && <Toast key={toast.id} toast={toast} onClose={closeToast} />}
     </div>
+    </ToastContext.Provider>
   )
 }
 
@@ -149,7 +168,6 @@ function AccountStep({ data, update, sendCode, next }) {
   const [phase, setPhase] = useState(data.emailVerified ? 'done' : 'form')
   const [code, setCode] = useState(null)
   const strength = passwordStrength(data.password)
-  const [showPassword, setShowPassword] = useState(false)
   const ready =
     data.givenName.trim() && data.familyName.trim() && EMAIL_RE.test(data.email) &&
     strength.score >= 3 && data.humanChecked && data.agree
@@ -189,36 +207,16 @@ function AccountStep({ data, update, sendCode, next }) {
         about five minutes, and you'll need your phone and a photo ID.
       </p>
 
-      {/* Single password field (no confirm field): Safari on macOS 27 crashes when filling a
-          generated "strong password" into a password + confirm-password pair. */}
       <div className="su-grid-2">
         <TextField label="Given name" id="given-name" name="given-name" autoComplete="given-name"
           value={data.givenName} onChange={(v) => update({ givenName: v })} autoFocus />
         <TextField label="Family name" id="family-name" name="family-name" autoComplete="family-name"
           value={data.familyName} onChange={(v) => update({ familyName: v })} />
       </div>
-      <TextField label="Email" type="email" id="username" name="username" autoComplete="username"
+      <TextField label="Email" type="email" id="email" name="email" autoComplete="email"
         value={data.email} hint="This will be your username."
         onChange={(v) => update({ email: v, emailVerified: false })} />
-      <div className="su-field">
-        <label className="su-label" htmlFor="new-password">Password</label>
-        <span className="su-password">
-          <input
-            className="su-input"
-            id="new-password"
-            name="new-password"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="new-password"
-            passwordrules="minlength: 12; required: lower; required: upper; required: digit; required: [-!@#$%^&*_+=?];"
-            value={data.password}
-            onChange={(e) => update({ password: e.target.value })}
-          />
-          <button type="button" className="su-show" onClick={() => setShowPassword((s) => !s)}
-            aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
-            {showPassword ? 'Hide' : 'Show'}
-          </button>
-        </span>
-      </div>
+      <PasswordField value={data.password} onChange={(v) => update({ password: v })} />
       {data.password && (
         <div className={`su-strength s${strength.score}`}>
           <div className="su-strength-bar"><span /><span /><span /><span /></div>
@@ -241,6 +239,80 @@ function AccountStep({ data, update, sendCode, next }) {
         </button>
       </div>
     </form>
+  )
+}
+
+function PasswordField({ value, onChange }) {
+  const [show, setShow] = useState(false)
+  const [offer, setOffer] = useState(null) // the suggested password while the prompt is open
+  const [declined, setDeclined] = useState(false)
+  const [supplied, setSupplied] = useState(false)
+  const masked = !show
+
+  function maybeOffer() {
+    if (!value && !declined) setOffer((o) => o ?? strongPassword())
+  }
+  function accept() {
+    onChange(offer)
+    setSupplied(true)
+    setOffer(null)
+  }
+  function decline() {
+    setDeclined(true)
+    setOffer(null)
+  }
+
+  return (
+    <div className="su-field su-pw-field">
+      <label className="su-label" htmlFor="account-secret">Password</label>
+      <span className="su-password">
+        <input
+          className={`su-input ${masked && CAN_MASK ? 'su-masked' : ''}`}
+          id="account-secret"
+          name="account-secret"
+          type={masked && !CAN_MASK ? 'password' : 'text'}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          data-1p-ignore=""
+          data-lpignore="true"
+          data-bwignore=""
+          data-form-type="other"
+          aria-describedby={offer ? 'pw-offer' : undefined}
+          value={value}
+          onFocus={maybeOffer}
+          onBlur={() => setOffer(null)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setOffer(null) }}
+          onChange={(e) => { onChange(e.target.value); setOffer(null); setSupplied(false) }}
+        />
+        <button type="button" className="su-show" onClick={() => setShow((s) => !s)}
+          aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>
+          {show ? 'Hide' : 'Show'}
+        </button>
+      </span>
+      {offer && (
+        // onMouseDown keeps focus in the field, so the blur handler doesn't close the prompt first.
+        <div className="su-pw-offer" id="pw-offer" role="group" aria-label="Suggested password"
+          onMouseDown={(e) => e.preventDefault()}>
+          <div className="su-pw-offer-head">🔑 Use supplied strong password?</div>
+          <code className="su-pw-offer-value">{offer}</code>
+          <div className="su-pw-offer-actions">
+            <button type="button" className="su-btn su-btn-primary su-btn-sm" onClick={accept}>
+              Use strong password
+            </button>
+            <button type="button" className="su-btn su-btn-secondary su-btn-sm" onClick={decline}>
+              Choose my own
+            </button>
+          </div>
+        </div>
+      )}
+      {supplied && value && (
+        <p className="su-hint su-pw-supplied">
+          ✓ Strong password added. Select <strong>Show</strong> to see it, and keep a copy somewhere safe.
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -370,6 +442,12 @@ function VerifyTarget({ verified, verifiedText, canSend, onSend, onVerified, onC
 }
 
 function CodeEntry({ expected, onVerified, onResend, compact }) {
+  const { toast, closeToast } = useContext(ToastContext)
+  const shown = toast && toast.code === expected ? toast : null
+  const boxRef = useRef(null)
+  useEffect(() => {
+    if (shown) boxRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [shown?.id])
   const [value, setValue] = useState('')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -382,6 +460,8 @@ function CodeEntry({ expected, onVerified, onResend, compact }) {
     else setError("That code isn't right. Check the notification and try again.")
   }
   return (
+    <div className="su-code-box" ref={boxRef}>
+    {shown && <Toast key={shown.id} toast={shown} onClose={closeToast} />}
     <div className={`su-code ${compact ? 'compact' : ''}`}>
       <input
         className="su-code-input"
@@ -400,6 +480,7 @@ function CodeEntry({ expected, onVerified, onResend, compact }) {
       </button>
       {onResend && <button type="button" className="su-link" onClick={onResend}>Resend code</button>}
       {error && <span className="su-error su-code-error">{error}</span>}
+    </div>
     </div>
   )
 }
@@ -1001,10 +1082,6 @@ function TextField({ label, hint, error, onChange, ...rest }) {
 }
 
 function Toast({ toast, onClose }) {
-  useEffect(() => {
-    const t = setTimeout(onClose, 30000)
-    return () => clearTimeout(t)
-  }, [onClose])
   const sms = toast.channel === 'sms'
   return (
     <div className="su-toast" role="status" aria-live="polite">

@@ -170,7 +170,8 @@ body { margin: 0; }
 
 .su-mini-spin { width: 18px; height: 18px; border: 3px solid #dbe4e1; border-top-color: var(--su-green); border-radius: 50%; animation: cd-spin .8s linear infinite; display: inline-block; }
 
-.su-toast { position: fixed; top: 16px; right: 16px; width: 330px; background: rgba(255, 255, 255, .97); backdrop-filter: blur(8px); border-radius: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .22); padding: 12px 14px; font-size: 14px; z-index: 50; animation: su-slide .35s ease-out; }
+.su-code-box { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; scroll-margin: 16px; }
+.su-toast { max-width: 420px; background: #fff; border: 1px solid #d5e0dc; border-radius: 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, .12); padding: 12px 14px; font-size: 14px; animation: su-slide .35s ease-out; }
 .su-toast-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--su-muted); margin-bottom: 4px; }
 .su-toast-app { font-weight: 600; margin-right: auto; }
 .su-toast-x { border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: var(--su-muted); padding: 0 2px; }
@@ -183,3 +184,13 @@ body { margin: 0; }
 .su-password .su-input { padding-right: 64px; }
 .su-show { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font: inherit; font-size: 13px; font-weight: 600; color: var(--su-green); background: none; border: 0; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .su-show:hover { background: var(--su-soft); }
+
+/* Password: a masked text field, so the browser doesn't offer its own generated password. */
+.su-masked { -webkit-text-security: disc; }
+.su-pw-field { position: relative; }
+.su-pw-offer { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; background: #fff; border: 1px solid #d5e0dc; border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; animation: su-slide .2s ease-out; }
+.su-pw-offer-head { font-weight: 600; }
+.su-pw-offer-value { font-family: ui-monospace, Menlo, monospace; font-size: 15px; background: var(--su-soft); padding: 6px 8px; border-radius: 6px; word-break: break-all; }
+.su-pw-offer-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.su-btn-sm { font-size: 14px; padding: 7px 12px; }
+.su-pw-supplied { color: var(--su-green); }
